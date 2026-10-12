@@ -1,0 +1,10 @@
+# 우리반 사진지킴이 — Frontend
+
+2026 SW 개발보안 경진대회(소개딩) 트랙 A 출품작. 공식 참고 문서·기획서·구성도는 백엔드 레포에 있다:
+[photo-guard-be/docs](https://github.com/newsbigdata-adient/photo-guard-be/tree/main/docs) (로컬: `../photo-guard-be/docs/`)
+
+## 작업 규칙
+- 보안 기준은 `../photo-guard-be/docs/참고/` (특히 소프트웨어_개발보안_가이드, 보안약점_진단가이드)를 따른다. 텍스트 추출본 `text/*.txt`를 grep 해서 확인.
+- XSS(`dangerouslySetInnerHTML` 금지), 민감정보 브라우저 저장 금지, 클라이언트 검증은 보조일 뿐 서버 검증 필수.
+- 새 패키지 추가 시 버전 고정, 라이선스 확인 (SW 공급망 보안 가이드라인).
+- 기존 화면 프로토타입: `docs/prototype/photo-guard.html`
