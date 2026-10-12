@@ -11,5 +11,5 @@ React 19 · TypeScript · Vite
 ## 실행
 ```bash
 npm install
-npm run dev   # http://localhost:5173, /api → localhost:8080 프록시
+npm run dev   # http://localhost:5173, /api → localhost:8000 프록시
 ```
