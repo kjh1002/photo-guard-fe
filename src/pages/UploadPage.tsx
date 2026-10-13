@@ -97,11 +97,16 @@ export function UploadPage({ cls, republish }: Props) {
     }
   }
 
+  // 개별 사진: 고르기 전에는 모든 얼굴을 보여 줘 누가 누구인지 확인하고, 번호를 누르면 그 아이만 남기고 가린다.
+  // 같은 번호를 다시 누르면 선택이 풀리며 전체가 다시 보인다.
+  const allFaceIds = () => new Set((loaded?.faces ?? []).map((f) => f.id))
   const onFaceClick = (id: number) => {
     if (step !== 'pick') return
     if (scope === 'individual') {
-      setSelectedFace(id)
-      setRevealed(new Set([id]))
+      const next = selectedFace === id ? null : id
+      setSelectedFace(next)
+      setSelectedChild('')
+      setRevealed(next === null ? allFaceIds() : new Set([next]))
     } else {
       setHighlight(id)
       document.getElementById(`face-row-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
@@ -111,7 +116,13 @@ export function UploadPage({ cls, republish }: Props) {
   const goPick = () => {
     setMaskTool(false)
     if (editorRef.current) editorRef.current.zoom = 1
+    if (scope === 'individual') setRevealed(selectedFace === null ? allFaceIds() : new Set([selectedFace]))
     setStep('pick')
+  }
+  // 가리기 확인 단계로 돌아가면 기본 상태(모두 가림)로 본다
+  const backToReview = () => {
+    if (scope === 'individual') setRevealed(new Set())
+    setStep('review')
   }
 
   const goConfirm = async () => {
@@ -427,7 +438,10 @@ export function UploadPage({ cls, republish }: Props) {
             <>
               <div className="card">
                 <h3>사진을 보낼 아이</h3>
-                <p className="hint">이 사진은 선택한 아이의 가족에게만 보내요.</p>
+                <p className="hint">
+                  얼굴 번호를 누르면 그 아이만 보이고 나머지는 가려요. 같은 번호를 다시 누르면 전체가 다시 보여요. 이 사진은
+                  선택한 아이의 가족에게만 보내요.
+                </p>
                 <div className="face-buttons">
                   {faces.map((f) => (
                     <button
@@ -455,7 +469,7 @@ export function UploadPage({ cls, republish }: Props) {
                 )}
               </div>
               <div className="actions">
-                <button type="button" className="btn ghost" onClick={() => setStep('review')}>
+                <button type="button" className="btn ghost" onClick={backToReview}>
                   이전
                 </button>
                 <button
