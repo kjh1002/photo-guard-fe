@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import '../editor'
-import type { Mask, PhotoGuardEditor } from '../editor'
+import type { ChangeDetail, PhotoGuardEditor } from '../editor'
 
 declare module 'react' {
   namespace JSX {
@@ -15,7 +15,7 @@ interface Props {
   hidden?: boolean
   loading?: boolean
   onFaceClick?: (id: number) => void
-  onChange?: (detail: { revealed: number[]; masks: readonly Mask[] }) => void
+  onChange?: (detail: ChangeDetail) => void
   onError?: (message: string) => void
 }
 
@@ -32,7 +32,7 @@ export function EditorView({ editorRef, hidden, loading, onFaceClick, onChange, 
     if (!el) return
     const face = (e: Event) => handlers.current.onFaceClick?.((e as CustomEvent<{ id: number }>).detail.id)
     const change = (e: Event) =>
-      handlers.current.onChange?.((e as CustomEvent<{ revealed: number[]; masks: readonly Mask[] }>).detail)
+      handlers.current.onChange?.((e as CustomEvent<ChangeDetail>).detail)
     const error = (e: Event) => handlers.current.onError?.((e as CustomEvent<{ message: string }>).detail.message)
     el.addEventListener('face-click', face)
     el.addEventListener('change', change)

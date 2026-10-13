@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clipBox, expandBox, iou, mosaicBlockSize, nms, numberFaces, tileGrid } from './geometry.ts'
+import { clipBox, expandBox, iou, mosaicBlockSize, nextFaceId, nms, numberFaces, tileGrid } from './geometry.ts'
 
 describe('expandBox / clipBox', () => {
   it('25% 확장 후 이미지 범위로 자른다', () => {
@@ -54,3 +54,12 @@ describe('numberFaces', () => {
     expect(ids).toEqual([[1, 200], [2, 500], [3, 100], [4, 350], [5, 600]])
   })
 })
+
+describe('nextFaceId', () => {
+  it('최대 id + 1, 빈 목록은 1, 빈 번호는 재사용하지 않는다', () => {
+    expect(nextFaceId([])).toBe(1)
+    expect(nextFaceId([{ id: 1 }, { id: 2 }, { id: 3 }])).toBe(4)
+    expect(nextFaceId([{ id: 1 }, { id: 4 }])).toBe(5) // 2·3을 지웠어도 5
+  })
+})
+

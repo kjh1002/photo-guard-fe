@@ -28,6 +28,7 @@
   <div class="row">
     <button id="tSelect" class="on">선택</button>
     <button id="tMask">직접 가리기</button>
+    <button id="tFace">놓친 얼굴 표시</button>
     <button id="zIn">확대 +</button><button id="zOut">축소 −</button><button id="zFit">맞춤</button>
     <button id="export">내보내기 (JPEG)</button>
     <button id="reset">초기화</button>
@@ -59,7 +60,7 @@
     })
     ed.addEventListener('change', (e) => {
       renderFaces()
-      status.textContent = `보여줌 ${e.detail.revealed.length}개, 직접 가림 ${e.detail.masks.length}곳`
+      status.textContent = `얼굴 ${e.detail.faces.length}개, 보여줌 ${e.detail.revealed.length}개, 직접 가림 ${e.detail.masks.length}곳`
     })
 
     function renderFaces() {
@@ -69,7 +70,9 @@
         c.addEventListener('change', () => {
           const ids = new Set(ed.revealed); c.checked ? ids.add(f.id) : ids.delete(f.id); ed.setRevealed(ids)
         })
-        l.append(c, `${f.id}번 (${Math.round(f.score * 100)}%)`)
+        const x = document.createElement('button'); x.textContent = '✕'; x.title = '얼굴 아님 · 지우기'
+        x.addEventListener('click', () => ed.removeFace(f.id))
+        l.append(c, `${f.id}번 ${f.source === 'manual' ? '(직접 표시)' : `(${Math.round(f.score * 100)}%)`}`, x)
         return l
       }))
     }
@@ -83,9 +86,10 @@
       const r = await fetch(`/docs/prototype/samples/sample${b.dataset.sample}.jpg`)
       open(new File([await r.blob()], 'sample.jpg', { type: 'image/jpeg' }))
     })
-    const setTool = (t) => { ed.tool = t; $('#tSelect').classList.toggle('on', t === 'select'); $('#tMask').classList.toggle('on', t === 'mask') }
+    const setTool = (t) => { ed.tool = t; for (const [id, v] of [['#tSelect', 'select'], ['#tMask', 'mask'], ['#tFace', 'face']]) $(id).classList.toggle('on', t === v) }
     $('#tSelect').addEventListener('click', () => setTool('select'))
     $('#tMask').addEventListener('click', () => setTool('mask'))
+    $('#tFace').addEventListener('click', () => setTool('face'))
     $('#zIn').addEventListener('click', () => { ed.zoom *= 1.5 })
     $('#zOut').addEventListener('click', () => { ed.zoom /= 1.5 })
     $('#zFit').addEventListener('click', () => { ed.zoom = 1 })

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { api, ApiError, type ChildConsent, type PublishResult, type TeacherClass } from '../api/client'
-import type { LoadResult, Mask, PhotoGuardEditor } from '../editor'
+import type { ChangeDetail, Face, LoadResult, Mask, PhotoGuardEditor, Tool } from '../editor'
 import { EditorView } from '../components/EditorView'
 import { Stepper } from '../components/Stepper'
 import { Notice } from '../components/Notice'
@@ -25,8 +25,10 @@ export function UploadPage({ cls, republish }: Props) {
   const [scope, setScope] = useState<Scope | null>(republish?.scope ?? null)
   const [step, setStep] = useState<Step>('start')
   const [loaded, setLoaded] = useState<LoadResult | null>(null)
+  // 얼굴·가림 목록은 편집기의 change 이벤트를 따르는 사본 (직접 표시·지우기로 바뀐다)
+  const [faces, setFaces] = useState<readonly Face[]>([])
   const [masks, setMasks] = useState<readonly Mask[]>([])
-  const [maskTool, setMaskTool] = useState(false)
+  const [tool, setTool] = useState<Tool>('select')
   const [children, setChildren] = useState<ChildConsent[]>([])
   const [error, setError] = useState('')
 
@@ -59,8 +61,9 @@ export function UploadPage({ cls, republish }: Props) {
     editorRef.current?.setRevealed(revealed)
   }, [revealed])
   useEffect(() => {
-    if (editorRef.current) editorRef.current.tool = maskTool ? 'mask' : 'select'
-  }, [maskTool])
+    if (editorRef.current) editorRef.current.tool = tool
+  }, [tool])
+  const toggleTool = (t: Tool) => setTool((cur) => (cur === t ? 'select' : t))
   const zoomBy = (delta: number) => {
     const el = editorRef.current
     if (el) el.zoom = Math.min(4, Math.max(1, el.zoom + delta))
@@ -82,9 +85,11 @@ export function UploadPage({ cls, republish }: Props) {
       return
     }
     setStep('loading')
+    setTool('select')
     try {
       const res = await editorRef.current.load(file)
       setLoaded(res)
+      setFaces(res.faces)
       setMasks(res.masks)
       setAssign({})
       setRevealed(new Set())
@@ -99,7 +104,7 @@ export function UploadPage({ cls, republish }: Props) {
 
   // 개별 사진: 고르기 전에는 모든 얼굴을 보여 줘 누가 누구인지 확인하고, 번호를 누르면 그 아이만 남기고 가린다.
   // 같은 번호를 다시 누르면 선택이 풀리며 전체가 다시 보인다.
-  const allFaceIds = () => new Set((loaded?.faces ?? []).map((f) => f.id))
+  const allFaceIds = () => new Set(faces.map((f) => f.id))
   const onFaceClick = (id: number) => {
     if (step !== 'pick') return
     if (scope === 'individual') {
@@ -113,8 +118,22 @@ export function UploadPage({ cls, republish }: Props) {
     }
   }
 
+  // 편집기에서 얼굴이 추가·삭제되면 목록을 따라가고, 지워진 번호의 배정·보여줌·선택을 버린다
+  const onEditorChange = (d: ChangeDetail) => {
+    setMasks(d.masks)
+    setFaces(d.faces)
+    const ids = new Set(d.faces.map((f) => f.id))
+    setAssign((a) => (Object.keys(a).every((k) => ids.has(Number(k))) ? a : Object.fromEntries(Object.entries(a).filter(([k]) => ids.has(Number(k))))))
+    setRevealed((r) => ([...r].every((id) => ids.has(id)) ? r : new Set([...r].filter((id) => ids.has(id)))))
+    if (selectedFace !== null && !ids.has(selectedFace)) {
+      setSelectedFace(null)
+      setSelectedChild('')
+      if (step === 'pick' && scope === 'individual') setRevealed(ids)
+    }
+  }
+
   const goPick = () => {
-    setMaskTool(false)
+    setTool('select')
     if (editorRef.current) editorRef.current.zoom = 1
     if (scope === 'individual') setRevealed(selectedFace === null ? allFaceIds() : new Set([selectedFace]))
     setStep('pick')
@@ -187,7 +206,6 @@ export function UploadPage({ cls, republish }: Props) {
     if (republish) navigate(`/class/${cls.class_id}/photos`)
   }
 
-  const faces = loaded?.faces ?? []
   // 사진은 찾는 중에도 보이게 두고, 그 위에 안내만 띄운다
   const editorVisible = step === 'loading' || step === 'review' || step === 'pick'
 
@@ -265,13 +283,16 @@ export function UploadPage({ cls, republish }: Props) {
             hidden={!editorVisible}
             loading={step === 'loading'}
             onFaceClick={onFaceClick}
-            onChange={(d) => setMasks(d.masks)}
+            onChange={onEditorChange}
             onError={(m) => setError(m)}
           />
           {step === 'review' && (
             <div className="tools">
-              <button type="button" className={`btn ${maskTool ? 'on' : ''}`} onClick={() => setMaskTool((v) => !v)}>
+              <button type="button" className={`btn ${tool === 'mask' ? 'on' : ''}`} onClick={() => toggleTool('mask')}>
                 명찰·배경 직접 가리기
+              </button>
+              <button type="button" className={`btn ${tool === 'face' ? 'on' : ''}`} onClick={() => toggleTool('face')}>
+                놓친 얼굴 표시하기
               </button>
               <button type="button" className="btn" onClick={() => zoomBy(0.5)}>
                 크게 보기 +
@@ -289,7 +310,11 @@ export function UploadPage({ cls, republish }: Props) {
                 </button>
               )}
               <span className="hint">
-                {maskTool ? '사진 위를 드래그하면 그 부분이 가려져요.' : '직접 가리기를 켜고 사진 위를 드래그하면 그 부분이 가려져요.'}
+                {tool === 'mask'
+                  ? '사진 위를 드래그하면 그 부분이 가려져요.'
+                  : tool === 'face'
+                    ? '사진 위를 드래그해서 얼굴을 감싸 주세요. 번호가 붙고 가려져요.'
+                    : '직접 가리기를 켜고 사진 위를 드래그하면 그 부분이 가려져요. 놓친 얼굴은 얼굴 표시하기로 감싸 주세요.'}
               </span>
             </div>
           )}
@@ -343,6 +368,28 @@ export function UploadPage({ cls, republish }: Props) {
                   </Item>
                 </div>
                 {masks.length > 0 && <span className="chip mute">직접 가림 {masks.length}곳</span>}
+              </div>
+              <div className="card">
+                <h3>얼굴 목록</h3>
+                {faces.length === 0 && <p className="hint">찾은 얼굴이 없어요. 놓친 얼굴은 사진 위에 직접 표시해 주세요.</p>}
+                <div className="frows">
+                  {faces.map((f) => (
+                    <div key={f.id} className="frow">
+                      <span className="n">{f.id}</span>
+                      <span className="hint">
+                        {f.id}번 · {f.source === 'manual' ? '선생님이 표시함' : '자동으로 찾음'}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn sm ghost"
+                        aria-label={`${f.id}번은 얼굴이 아님 · 지우기`}
+                        onClick={() => editorRef.current?.removeFace(f.id)}
+                      >
+                        얼굴 아님 · 지우기
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
               <div className="actions">
                 <button type="button" className="btn ghost" onClick={restart}>

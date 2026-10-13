@@ -71,3 +71,11 @@ export function numberFaces<T extends Scored>(faces: readonly T[]): (T & { id: n
     .flatMap((r) => r.sort((a, b) => a.box.x - b.box.x))
     .map((f, i) => ({ ...f, id: i + 1 }))
 }
+
+/** 직접 표시한 얼굴 박스의 최소 한 변(px) — 이보다 작으면 실수로 찍은 것으로 본다 */
+export const MIN_FACE_PX = 12
+
+/** 다음 얼굴 id: 기존 최대 id + 1. 지운 번호는 다시 쓰지 않아 교사가 외운 번호가 바뀌지 않는다 */
+export function nextFaceId(faces: readonly { id: number }[]): number {
+  return faces.reduce((m, f) => Math.max(m, f.id), 0) + 1
+}
