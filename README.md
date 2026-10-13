@@ -15,3 +15,6 @@ npm run dev   # http://localhost:5173, /api → localhost:8080(nginx) 프록시
 npm test      # 편집기 순수 함수 시험
 # 편집기 단독 데모: http://localhost:5173/editor-demo.html
 ```
+
+## 배포
+`main` push → GitHub Actions가 lint·test·build 후 `dist/`를 서버 `/opt/photoguard/fe/dist`로 rsync. 백엔드 레포의 Caddy가 같은 오리진에서 서빙한다.
