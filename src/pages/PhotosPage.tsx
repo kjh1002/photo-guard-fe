@@ -43,7 +43,10 @@ export function PhotosPage({ cls }: { cls: TeacherClass }) {
           <div key={p.photo_id} className={`ph ${p.status === 'blocked' ? 'blocked' : ''}`}>
             <div className="im">
               {p.status === 'active' ? (
-                <img src={api.thumbUrl(p.photo_id)} alt="올린 사진" loading="lazy" />
+                // 큰 사진은 새 탭에서 연다. 같은 오리진이라 로그인 쿠키가 붙고, 응답은 저장 금지(no-store)·내 배포번호가 새겨진 사본이다
+                <a href={api.fullUrl(p.photo_id)} target="_blank" rel="noopener noreferrer" title="크게 보기">
+                  <img src={api.thumbUrl(p.photo_id)} alt="올린 사진 (누르면 크게 보기)" loading="lazy" />
+                </a>
               ) : (
                 <div className="ov">잠시 내려감</div>
               )}

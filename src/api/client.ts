@@ -123,6 +123,7 @@ export const api = {
   listPhotos: (classId: string) => get<PhotoItem[]>(`/api/photo/classes/${enc(classId)}/photos`),
   deletePhoto: (photoId: string) => del<{ ok: boolean }>(`/api/photo/photos/${enc(photoId)}`),
   thumbUrl: (photoId: string) => `/api/distribution/photos/${enc(photoId)}/image?size=thumb`,
+  fullUrl: (photoId: string) => `/api/distribution/photos/${enc(photoId)}/image?size=full`,
 
   // 게시(새 사진) 또는 재게시(내려간 사진의 새 버전). 검수 확인 필드는 서버가 다시 검증한다
   publish: (classId: string, image: Blob, meta: ReviewMeta, republishPhotoId?: string) => {
