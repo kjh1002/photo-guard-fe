@@ -36,17 +36,43 @@ export function containment(a: Box, b: Box): number {
   return iw <= 0 || ih <= 0 ? 0 : (iw * ih) / Math.min(a.w * a.h, b.w * b.h)
 }
 
-/** 점수 내림차순으로 훑으며 IoU > thr 이거나 한쪽이 다른 쪽에 절반 이상 들어간 중복 박스를 버린다 */
+/** 두 박스 중심 거리가 작은 쪽 짧은 변의 ratio 배 안이면 같은 얼굴로 본다 (타일·좌우반전에서 살짝 어긋나게 잡힌 중복) */
+export function centersClose(a: Box, b: Box, ratio = 0.5): boolean {
+  const dx = a.x + a.w / 2 - (b.x + b.w / 2), dy = a.y + a.h / 2 - (b.y + b.h / 2)
+  const side = Math.min(a.w, a.h, b.w, b.h)
+  return Math.hypot(dx, dy) < side * ratio
+}
+
+/** 점수 내림차순으로 훑으며 IoU > thr, 한쪽이 다른 쪽에 절반 이상 포함, 또는 중심이 가까운 중복 박스를 버린다 */
 export function nms<T extends Scored>(dets: readonly T[], thr = 0.4): T[] {
   const kept: T[] = []
   for (const d of [...dets].sort((a, b) => b.score - a.score)) {
-    if (!kept.some((k) => iou(k.box, d.box) > thr || containment(k.box, d.box) > 0.5)) kept.push(d)
+    if (!kept.some((k) => iou(k.box, d.box) > thr || containment(k.box, d.box) > 0.5 || centersClose(k.box, d.box))) kept.push(d)
   }
   return kept
 }
 
+/**
+ * 타일 피라미드의 격자 수(n×n) 목록, 촘촘한 것부터. 가장 촘촘한 격자는 타일 한 변 ≈ tileSide 가 되게 잡고
+ * 그 절반·1/4… 격자를 더해 타일 경계에 걸친 얼굴을 보완한다. 타일 총수가 maxTiles 를 넘으면 가장 촘촘한 격자를 줄인다.
+ * 예) tileSide 200·maxTiles 40: 1536px → [5, 3, 2] (38장, 타일 ≈384px) / 4096px → [5, 3, 2] / 768px → [4, 2] / 384px → [2]
+ */
+export function tileLevels(W: number, H: number, tileSide = 200, maxTiles = 40): number[] {
+  let n = Math.max(2, Math.round(Math.max(W, H) / tileSide))
+  for (;; n--) {
+    const levels: number[] = []
+    for (let k = n; k >= 2; k = Math.round(k / 2)) if (levels.at(-1) !== k) levels.push(k)
+    if (n === 2 || levels.reduce((s, k) => s + k * k, 0) <= maxTiles) return levels
+  }
+}
+
+/** 좌우반전된 이미지(너비 W)에서 잡은 박스를 원래 좌표로 되돌린다 */
+export function unflipBox(b: Box, W: number): Box {
+  return { x: W - b.x - b.w, y: b.y, w: b.w, h: b.h }
+}
+
 /** n×n 타일 분할. 이웃 타일과 overlap 비율만큼 겹친다 */
-export function tileGrid(W: number, H: number, n: number, overlap = 0.15): Box[] {
+export function tileGrid(W: number, H: number, n: number, overlap = 0.25): Box[] {
   const tw = W / (n - (n - 1) * overlap), th = H / (n - (n - 1) * overlap)
   const sx = tw * (1 - overlap), sy = th * (1 - overlap)
   const tiles: Box[] = []

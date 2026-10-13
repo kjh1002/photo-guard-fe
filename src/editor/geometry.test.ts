@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clipBox, expandBox, iou, mosaicBlockSize, nextFaceId, nms, numberFaces, tileGrid } from './geometry.ts'
+import { centersClose, clipBox, expandBox, iou, mosaicBlockSize, nextFaceId, nms, numberFaces, tileGrid, tileLevels, unflipBox } from './geometry.ts'
 
 describe('expandBox / clipBox', () => {
   it('25% 확장 후 이미지 범위로 자른다', () => {
@@ -33,6 +33,39 @@ describe('nms', () => {
   })
 })
 
+describe('centersClose / nms 중심 근접 병합', () => {
+  it('IoU·포함 기준엔 못 미쳐도 중심이 작은 변의 절반 안이면 합친다', () => {
+    const a = { box: { x: 0, y: 0, w: 100, h: 100 }, score: 0.9 }
+    const b = { box: { x: 35, y: 35, w: 100, h: 100 }, score: 0.8 } // IoU 0.27, 포함 0.42, 중심 거리 49.5 < 50
+    const far = { box: { x: 60, y: 60, w: 100, h: 100 }, score: 0.6 } // 중심 거리 85 > 50
+    expect(iou(a.box, b.box)).toBeLessThan(0.4)
+    expect(centersClose(a.box, b.box)).toBe(true)
+    expect(centersClose(a.box, far.box)).toBe(false)
+    expect(nms([far, b, a])).toEqual([a, far])
+  })
+})
+
+describe('tileLevels', () => {
+  it('한 변 ≈ tileSide 격자부터 절반씩 성긴 격자까지, 총 타일 수는 상한 이하', () => {
+    expect(tileLevels(1536, 1024, 200, 40)).toEqual([5, 3, 2]) // 8→7→6 은 40장 초과
+    expect(tileLevels(4096, 3072, 200, 40)).toEqual([5, 3, 2])
+    expect(tileLevels(768, 512, 200, 40)).toEqual([4, 2])
+    expect(tileLevels(384, 256, 200, 40)).toEqual([2])
+    expect(tileLevels(100, 100, 200, 40)).toEqual([2]) // 최소 2×2
+    expect(tileLevels(1536, 1024, 200, 60)).toEqual([6, 3, 2])
+    for (const [W, side, cap] of [[1536, 200, 40], [4096, 100, 40], [4096, 300, 80]] as const) {
+      expect(tileLevels(W, W, side, cap).reduce((s, n) => s + n * n, 0)).toBeLessThanOrEqual(cap)
+    }
+  })
+})
+
+describe('unflipBox', () => {
+  it('좌우반전 좌표를 되돌리고, 두 번 적용하면 원래대로', () => {
+    expect(unflipBox({ x: 10, y: 5, w: 30, h: 20 }, 100)).toEqual({ x: 60, y: 5, w: 30, h: 20 })
+    expect(unflipBox(unflipBox({ x: 10, y: 5, w: 30, h: 20 }, 100), 100)).toEqual({ x: 10, y: 5, w: 30, h: 20 })
+  })
+})
+
 describe('tileGrid', () => {
   it('타일이 이미지를 정확히 덮고 겹친다', () => {
     const t = tileGrid(1000, 800, 2)
@@ -40,7 +73,7 @@ describe('tileGrid', () => {
     expect(t[0]!.x).toBe(0)
     expect(t[3]!.x + t[3]!.w).toBe(1000)
     expect(t[3]!.y + t[3]!.h).toBe(800)
-    expect(t[0]!.x + t[0]!.w).toBeGreaterThan(t[1]!.x) // 가로 겹침
+    expect(t[0]!.x + t[0]!.w - t[1]!.x).toBeCloseTo(t[0]!.w * 0.25, -1) // 기본 25% 겹침
     expect(tileGrid(3000, 2000, 3)).toHaveLength(9)
   })
 })
