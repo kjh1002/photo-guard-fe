@@ -1,0 +1,6 @@
+blaze_face_short_range.tflite
+  MediaPipe Face Detector (BlazeFace short-range, float16) — Google
+  출처: https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite
+  문서: https://ai.google.dev/edge/mediapipe/solutions/vision/face_detector
+  라이선스: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+  다시 받기: scripts/fetch-models.sh

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>photo-guard-editor 데모</title>
+  <style>
+    body { margin: 0; padding: 16px; font: 14px/1.5 system-ui, sans-serif; background: #f0ede8; color: #12100e; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    main { display: grid; grid-template-columns: 1fr 260px; gap: 16px; }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+    photo-guard-editor { height: 70vh; min-height: 320px; }
+    button { padding: 6px 12px; border: 1px solid #cfc9c0; border-radius: 8px; background: #fff; cursor: pointer; }
+    button.on { background: #dff0ea; border-color: #1b6b5f; color: #124b43; }
+    aside { background: #fff; border-radius: 12px; padding: 12px; }
+    label.face { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
+    #out img { max-width: 100%; border-radius: 8px; }
+    #status { color: #4a453d; }
+  </style>
+</head>
+<body>
+  <div class="row">
+    <input id="file" type="file" accept="image/jpeg,image/png" />
+    <span>샘플:</span>
+    <button data-sample="1">1 (단체)</button><button data-sample="2">2</button><button data-sample="3">3</button>
+    <span id="status"></span>
+  </div>
+  <div class="row">
+    <button id="tSelect" class="on">선택</button>
+    <button id="tMask">직접 가리기</button>
+    <button id="zIn">확대 +</button><button id="zOut">축소 −</button><button id="zFit">맞춤</button>
+    <button id="export">내보내기 (JPEG)</button>
+    <button id="reset">초기화</button>
+  </div>
+  <main>
+    <photo-guard-editor id="ed"></photo-guard-editor>
+    <aside>
+      <b>얼굴 (체크 = 보여줌)</b>
+      <div id="faces"></div>
+      <div id="out"></div>
+    </aside>
+  </main>
+  <script type="module">
+    import '/src/editor/index.ts'
+    const $ = (s) => document.querySelector(s)
+    const ed = $('#ed'), status = $('#status'), facesEl = $('#faces'), out = $('#out')
+    let lastUrl = null
+
+    ed.addEventListener('ready', (e) => {
+      const d = e.detail
+      status.textContent = `${d.width}×${d.height}, 얼굴 ${d.faces.length}개, 문자영역: ${d.textDetection}`
+      renderFaces()
+    })
+    ed.addEventListener('error', (e) => { status.textContent = '오류: ' + e.detail.message })
+    ed.addEventListener('face-click', (e) => {
+      const ids = new Set(ed.revealed)
+      ids.has(e.detail.id) ? ids.delete(e.detail.id) : ids.add(e.detail.id)
+      ed.setRevealed(ids)
+    })
+    ed.addEventListener('change', (e) => {
+      renderFaces()
+      status.textContent = `보여줌 ${e.detail.revealed.length}개, 직접 가림 ${e.detail.masks.length}곳`
+    })
+
+    function renderFaces() {
+      facesEl.replaceChildren(...ed.faces.map((f) => {
+        const l = document.createElement('label'); l.className = 'face'
+        const c = document.createElement('input'); c.type = 'checkbox'; c.checked = ed.revealed.has(f.id)
+        c.addEventListener('change', () => {
+          const ids = new Set(ed.revealed); c.checked ? ids.add(f.id) : ids.delete(f.id); ed.setRevealed(ids)
+        })
+        l.append(c, `${f.id}번 (${Math.round(f.score * 100)}%)`)
+        return l
+      }))
+    }
+
+    async function open(file) {
+      status.textContent = '얼굴 찾는 중…'
+      try { await ed.load(file) } catch { /* error 이벤트에서 표시 */ }
+    }
+    $('#file').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) open(f) })
+    for (const b of document.querySelectorAll('[data-sample]')) b.addEventListener('click', async () => {
+      const r = await fetch(`/docs/prototype/samples/sample${b.dataset.sample}.jpg`)
+      open(new File([await r.blob()], 'sample.jpg', { type: 'image/jpeg' }))
+    })
+    const setTool = (t) => { ed.tool = t; $('#tSelect').classList.toggle('on', t === 'select'); $('#tMask').classList.toggle('on', t === 'mask') }
+    $('#tSelect').addEventListener('click', () => setTool('select'))
+    $('#tMask').addEventListener('click', () => setTool('mask'))
+    $('#zIn').addEventListener('click', () => { ed.zoom *= 1.5 })
+    $('#zOut').addEventListener('click', () => { ed.zoom /= 1.5 })
+    $('#zFit').addEventListener('click', () => { ed.zoom = 1 })
+    $('#reset').addEventListener('click', () => { ed.reset(); renderFaces(); status.textContent = '' })
+    $('#export').addEventListener('click', async () => {
+      try {
+        const blob = await ed.exportJpeg()
+        if (lastUrl) URL.revokeObjectURL(lastUrl)
+        lastUrl = URL.createObjectURL(blob)
+        const img = document.createElement('img'); img.src = lastUrl; img.alt = '내보낸 사진'
+        const p = document.createElement('p'); p.textContent = `내보냄: ${(blob.size / 1024).toFixed(0)} KB`
+        out.replaceChildren(p, img)
+      } catch (e) { status.textContent = '오류: ' + e.message }
+    })
+  </script>
+</body>
+</html>

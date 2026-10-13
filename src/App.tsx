@@ -1,122 +1,103 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useCallback, useEffect, useState } from 'react'
+import { api, setCsrfToken, setUnauthorizedHandler, type Me } from './api/client'
+import { navigate, useHashRoute } from './components/useHashRoute'
+import { Layout } from './components/Layout'
+import { LoginPage } from './pages/LoginPage'
+import { ClassPickerPage } from './pages/ClassPickerPage'
+import { UploadPage } from './pages/UploadPage'
+import { PhotosPage } from './pages/PhotosPage'
+import { ChildrenPage } from './pages/ChildrenPage'
+import './styles/app.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+type Auth = { state: 'checking' } | { state: 'out' } | { state: 'in'; me: Me }
+
+export default function App() {
+  const [auth, setAuth] = useState<Auth>({ state: 'checking' })
+  const route = useHashRoute()
+
+  // 세션 확인: /me 성공 시 CSRF 토큰을 메모리에만 둔다
+  const refreshMe = useCallback(
+    () =>
+      api.me().then(
+        (me) => {
+          setCsrfToken(me.csrf_token)
+          setAuth({ state: 'in', me })
+        },
+        () => setAuth({ state: 'out' }),
+      ),
+    [],
+  )
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setCsrfToken('')
+      setAuth({ state: 'out' })
+    })
+    void refreshMe()
+  }, [refreshMe])
+
+  const logout = async () => {
+    try {
+      await api.logout()
+    } finally {
+      setCsrfToken('')
+      setAuth({ state: 'out' })
+      navigate('/')
+    }
+  }
+
+  if (auth.state === 'checking') return <div className="narrow center">잠시만요…</div>
+  if (auth.state === 'out') return <LoginPage onLoggedIn={refreshMe} />
+
+  const { me } = auth
+  if (me.role !== 'teacher') {
+    return (
+      <div className="login">
+        <div className="card login-card">
+          <p>교사 계정으로 로그인해 주세요.</p>
+          <p className="hint">가족용 화면은 준비 중이에요.</p>
+          <button type="button" className="btn" onClick={logout}>
+            다른 계정으로 들어가기
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  // 경로: /class/:id/(upload|photos|children), /classes
+  const m = /^\/class\/([^/]+)\/(upload|photos|children)$/.exec(route.path)
+  const cls = m ? (me.teacher_classes.find((c) => c.class_id === m[1]) ?? null) : null
+  const page = (m?.[2] ?? null) as 'upload' | 'photos' | 'children' | null
+
+  if (!cls) {
+    if (me.teacher_classes.length === 1 && route.path !== '/classes') {
+      navigate(`/class/${me.teacher_classes[0].class_id}/upload`)
+      return null
+    }
+    return (
+      <Layout me={me} cls={null} current={null} onLogout={logout}>
+        {me.teacher_classes.length === 0 ? (
+          <p className="narrow">아직 맡은 반이 없어요. 관리자에게 문의해 주세요.</p>
+        ) : (
+          <ClassPickerPage classes={me.teacher_classes} />
+        )}
+      </Layout>
+    )
+  }
+
+  const republishId = route.query.get('republish')
+  const republish = republishId
+    ? {
+        photoId: republishId,
+        revision: Number(route.query.get('rev')) || 1,
+        scope: route.query.get('scope') === 'individual' ? ('individual' as const) : ('group' as const),
+      }
+    : undefined
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <Layout me={me} cls={cls} current={page} onLogout={logout}>
+      {page === 'upload' && <UploadPage key={`${cls.class_id}:${republishId ?? ''}`} cls={cls} republish={republish} />}
+      {page === 'photos' && <PhotosPage cls={cls} />}
+      {page === 'children' && <ChildrenPage cls={cls} />}
+    </Layout>
   )
 }
-
-export default App

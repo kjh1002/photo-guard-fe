@@ -2,7 +2,7 @@
 
 알림장·학급 사진 속 아이 보호 필터. 2026 제13회 SW 개발보안 경진대회 트랙 A 출품작 (퍼플팀).
 
-- Backend · 기획 문서 · 구성도: [photo-guard-be](https://github.com/newsbigdata-adient/photo-guard-be)
+- Backend · 기획 문서 · 구성도: [photo-guard-be](https://github.com/2026-KISA-PURPLETEAM/photo-guard-be)
 - 기존 화면 프로토타입: [docs/prototype/photo-guard.html](docs/prototype/photo-guard.html) (브라우저로 열기)
 
 ## 스택
@@ -11,5 +11,7 @@ React 19 · TypeScript · Vite
 ## 실행
 ```bash
 npm install
-npm run dev   # http://localhost:5173, /api → localhost:8000 프록시
+npm run dev   # http://localhost:5173, /api → localhost:8080(nginx) 프록시
+npm test      # 편집기 순수 함수 시험
+# 편집기 단독 데모: http://localhost:5173/editor-demo.html
 ```
