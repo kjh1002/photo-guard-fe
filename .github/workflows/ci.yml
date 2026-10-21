@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:   # 배포는 이 수동 실행으로만 (Actions 탭 → ci → Run workflow)
 
 permissions:
   contents: read
@@ -36,22 +37,21 @@ jobs:
           retention-days: 3
 
   deploy:
+    # db2의 self-hosted runner가 화면 정적 파일을 두 backend 노드(/opt/photoguard/fe, nginx가 서빙)에 제자리로 푼다
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'  # Actions 탭 'Run workflow' 버튼이 승인 게이트 (Free 플랜은 환경 보호 규칙 불가)
+    runs-on: [self-hosted, linux, ARM64, oci-deploy]
     concurrency: deploy-fe
-    environment: production
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: dist
           path: dist
-      - name: SSH key
+      - name: Push dist to backends
         run: |
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
-          printf '%s\n' "${{ vars.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
-      - name: Sync dist
-        run: |
-          rsync -az --delete -e "ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes" \
-            dist/ "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}:/opt/photoguard/fe/dist/"
+          test -f dist/index.html
+          for ip in ${{ vars.OCI_BACKEND_IPS }}; do
+            tar -czf - -C dist . | ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "ubuntu@$ip" \
+              "sudo sh -c 'umask 022; mkdir -p /opt/photoguard/fe && tar -xzf - -C /opt/photoguard/fe'"
+            echo "$ip updated"
+          done
