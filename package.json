@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "postinstall": "node scripts/copy-wasm.mjs",
     "test": "vitest run",
-    "sbom": "cyclonedx-npm --output-reproducible --omit dev --output-file sbom/frontend.cdx.json"
+    "sbom": "cyclonedx-npm --output-reproducible --omit dev --output-file sbom/frontend.cdx.json && node scripts/sbom-normalize.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.1.0",

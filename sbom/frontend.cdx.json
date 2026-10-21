@@ -7,11 +7,6 @@
     "tools": {
       "components": [
         {
-          "type": "application",
-          "name": "npm",
-          "version": "11.9.0"
-        },
-        {
           "type": "library",
           "name": "cyclonedx-library",
           "group": "@cyclonedx",
@@ -139,7 +134,13 @@
         {
           "url": "https://registry.npmjs.org/@mediapipe/tasks-vision/-/tasks-vision-1.1.0.tgz",
           "type": "distribution",
-          "comment": "as detected from npm-ls property \"resolved\""
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "649aa1d3030a388368adf49f7ef0c0c73c8ed7ffdcf85886dc893339d3439cbaaf041dc36cc7e3d1b07fb72b3648d7fd4bdd78b20a086c8a45e074ce8b7dfa72"
+            }
+          ],
+          "comment": "as detected from npm-ls property \"resolved\" and property \"integrity\""
         },
         {
           "url": "http://mediapipe.dev",
@@ -173,7 +174,13 @@
         {
           "url": "https://registry.npmjs.org/react-dom/-/react-dom-19.3.0.tgz",
           "type": "distribution",
-          "comment": "as detected from npm-ls property \"resolved\""
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "24393c76089fe753a31680c4ef4f8e4fd202c98afeebd1e59a284dc29d7e36c7db9dadede6c22209af59264b43990e3fd5bfeb9f6ea1200476b985c332be6bd1"
+            }
+          ],
+          "comment": "as detected from npm-ls property \"resolved\" and property \"integrity\""
         },
         {
           "url": "https://github.com/react/react/issues",
@@ -217,7 +224,13 @@
         {
           "url": "https://registry.npmjs.org/react/-/react-19.3.0.tgz",
           "type": "distribution",
-          "comment": "as detected from npm-ls property \"resolved\""
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "13c2d471bb415addb46db9766281dfc7864305dc554df38ab42667f5c0d227897afe7ba8029729201723e3bb76c19a155fc836647b8c1db892860091d53e52a2"
+            }
+          ],
+          "comment": "as detected from npm-ls property \"resolved\" and property \"integrity\""
         },
         {
           "url": "https://github.com/react/react/issues",
@@ -265,7 +278,13 @@
         {
           "url": "https://registry.npmjs.org/scheduler/-/scheduler-0.28.0.tgz",
           "type": "distribution",
-          "comment": "as detected from npm-ls property \"resolved\""
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "8eea2b7c2988908c3cb53fa9e415d29ba3c98d017fc9c11898acb3511088b7f45a64884bf8fba56d0f58bb6cf51dd3890dda834e5c40d7ec4a0661d726c73303"
+            }
+          ],
+          "comment": "as detected from npm-ls property \"resolved\" and property \"integrity\""
         },
         {
           "url": "https://github.com/react/react/issues",
