@@ -14,5 +14,6 @@ PG 결제창 방식의 가림 처리 게이트웨이. 제휴사(알림장) 서�
 - 편집기(`src/editor/`)는 프레임워크 비의존 웹 컴포넌트로 유지한다(제휴사 앱에 그대로 끼우기 위함). 원본 사진·얼굴 좌표는 브라우저 밖으로 내보내지 않는다.
 - 보안 기준은 `../photo-guard-be/docs/참고/` (특히 소프트웨어_개발보안_가이드, 보안약점_진단가이드)를 따른다. 텍스트 추출본 `text/*.txt`를 grep 해서 확인.
 - XSS(`dangerouslySetInnerHTML` 금지), 민감정보 브라우저 저장 금지(세션 토큰은 메모리에만, fragment는 로딩 즉시 제거), 아이 이름은 텍스트로만 렌더, 클라이언트 검증은 보조일 뿐 서버 검증 필수.
-- 새 패키지 추가 시 버전 고정, 라이선스 확인 (SW 공급망 보안 가이드라인).
+- 새 패키지 추가 시 `package.json`에 정확한 버전(`^`·`~` 없이) 고정, 라이선스 확인 (SW 공급망 보안 가이드라인). 의존성이 바뀌면 `npm run sbom`으로 `sbom/frontend.cdx.json`(CycloneDX, 런타임 의존성만)을 재생성해 함께 커밋한다 — CI가 불일치를 거부한다.
+- CI: lint → test → `npm audit --audit-level=high` → gitleaks(커밋 이력) → SBOM 일치 → build. 로컬에서도 같은 순서로 확인한다.
 - 기존 화면 프로토타입: `docs/prototype/photo-guard.html`
