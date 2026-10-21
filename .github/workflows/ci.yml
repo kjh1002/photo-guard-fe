@@ -1,4 +1,4 @@
-# 린트·시험·빌드 → main push면 정적 파일을 서버로 배포 (Caddy가 /opt/photoguard/fe/dist 를 서빙)
+# 린트·시험·의존성 취약점·비밀 유출·SBOM 검증·빌드 → main push면 정적 파일을 서버로 배포 (Caddy가 /opt/photoguard/fe/dist 를 서빙)
 name: ci
 on:
   push:
@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # gitleaks가 커밋 이력 전체를 본다
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -20,6 +22,12 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      # 의존성 취약점 (SW 공급망 보안 가이드라인). 잠금 파일 기준
+      - run: npm audit --audit-level=high
+      # 커밋 이력의 비밀 유출 (개발보안가이드 보안기능-하드코드된 중요정보)
+      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --no-banner --redact
+      # 커밋된 SBOM(sbom/frontend.cdx.json)이 잠금 파일과 일치하는지 (바뀌면 `npm run sbom` 후 커밋)
+      - run: npm run sbom && git diff --exit-code -- sbom/
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
