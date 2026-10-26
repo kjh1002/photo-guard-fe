@@ -29,7 +29,8 @@ npm run dev   # http://localhost:5173, /api → localhost:8080(nginx) 프록시
 npm test      # 편집기 순수 함수·토큰 파싱·이름 구분 시험
 # 편집기 단독 데모: http://localhost:5173/editor-demo.html
 ```
-개발 중 세션 화면을 열려면 백엔드 CLI/스모크로 test 제휴사 세션을 만들고(`POST /api/v1/sessions`) 응답의 `url`을 그대로 연다. 예: `http://localhost:5173/#/s/st_…`
+**화면 작업은 가짜 세션으로**: `http://localhost:5173/#/dev` (단체+개별 선택), `#/dev/group`, `#/dev/individual` — 백엔드 없이 세션 화면 전체가 열리고
+"올리기"는 결과 JPEG을 새 탭으로 연다(`src/api/mock.ts`, dev 서버에서만). 실제 백엔드로 보려면 test 제휴사 세션을 만들고(`POST /api/v1/sessions`) 응답의 `url`을 그대로 연다. 예: `http://localhost:5173/#/s/st_…`
 
 ## 배포
 `main` push → GitHub Actions가 lint·test·build 후 `dist/`를 서버 `/opt/photoguard/fe/dist`로 rsync. 백엔드 레포의 Caddy가 같은 오리진에서 서빙한다.
