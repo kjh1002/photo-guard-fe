@@ -23,7 +23,7 @@ ed.reset()                         // 사진·좌표·가림 상태를 모두 �
 | 멤버 | 설명 |
 |---|---|
 | `load(file): Promise<LoadResult>` | JPEG·PNG만 허용. 디코드·축소·얼굴 탐지 후 `ready` 발생. 실패 시 `error` 발생 + reject |
-| `faces: readonly Face[]` | `{ id, box, score, source: 'auto' \| 'manual' }` — 자동 탐지 id는 1..n(윗줄부터·줄 안에서는 왼쪽부터). 직접 표시는 `score: 1` |
+| `faces: readonly Face[]` | `{ id, box, score, source: 'auto' \| 'manual' }` — 자동 탐지 id는 1..n(윗줄부터·줄 안에서는 왼쪽부터), 직접 표시는 `score: 1`. **id는 내부 키(지워도 안 바뀜)**, 화면 번호는 목록 순서(1..n)라 지우면 당겨진다 |
 | `masks: readonly Mask[]` | `{ id, box, source: 'text-auto' \| 'manual' }` |
 | `revealed: ReadonlySet<number>` | 가리지 **않는** 얼굴 id. 기본 비어 있음 |
 | `setRevealed(ids)` / `addMask(box): string` / `removeMask(id)` | 상태 변경 → `change` 발생 |

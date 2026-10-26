@@ -173,6 +173,8 @@ function Flow({ token, session, onEnded }: FlowProps) {
   // 개별 사진: 고르기 전에는 모든 얼굴을 보여 줘 누가 누구인지 확인하고, 번호를 누르면 그 아이만 남기고 가린다.
   // 같은 번호를 다시 누르면 선택이 풀리며 전체가 다시 보인다.
   const allFaceIds = () => new Set(faces.map((f) => f.id))
+  // 화면 번호 = 목록 순서(1..n). 얼굴을 지우면 당겨진다. id는 배정·보여줌을 잇는 내부 키(편집기와 동일 규칙)
+  const labelOf = (id: number) => faces.findIndex((f) => f.id === id) + 1
   const onFaceClick = (id: number) => {
     if (step !== 'pick') return
     if (mode === 'individual') {
@@ -471,16 +473,16 @@ function Flow({ token, session, onEnded }: FlowProps) {
                     <h3>얼굴 목록</h3>
                     {faces.length === 0 && <p className="hint">찾은 얼굴이 없어요. 놓친 얼굴은 사진 위에 직접 표시해 주세요.</p>}
                     <div className="frows">
-                      {faces.map((f) => (
+                      {faces.map((f, i) => (
                         <div key={f.id} className="frow">
-                          <span className="n">{f.id}</span>
+                          <span className="n">{i + 1}</span>
                           <span className="hint">
-                            {f.id}번 · {f.source === 'manual' ? '선생님이 표시함' : '자동으로 찾음'}
+                            {i + 1}번 · {f.source === 'manual' ? '선생님이 표시함' : '자동으로 찾음'}
                           </span>
                           <button
                             type="button"
                             className="btn sm ghost"
-                            aria-label={`${f.id}번은 얼굴이 아님 · 지우기`}
+                            aria-label={`${i + 1}번은 얼굴이 아님 · 지우기`}
                             onClick={() => editorRef.current?.removeFace(f.id)}
                           >
                             얼굴 아님 · 지우기
@@ -506,16 +508,16 @@ function Flow({ token, session, onEnded }: FlowProps) {
                     <h3>얼굴마다 아이 고르기</h3>
                     {faces.length === 0 && <p className="hint">찾은 얼굴이 없어요. 모두 가린 채로 보내요.</p>}
                     <div className="frows">
-                      {faces.map((f) => {
+                      {faces.map((f, i) => {
                         const childId = assign[f.id] ?? ''
                         const child = childId ? childById(childId) : undefined
                         const on = revealed.has(f.id)
                         return (
                           <div key={f.id} id={`face-row-${f.id}`} className={`frow ${highlight === f.id ? 'hl' : ''}`}>
-                            <span className={`n ${on ? 'open' : ''}`}>{f.id}</span>
+                            <span className={`n ${on ? 'open' : ''}`}>{i + 1}</span>
                             <div>
                               <select
-                                aria-label={`${f.id}번 얼굴의 아이`}
+                                aria-label={`${i + 1}번 얼굴의 아이`}
                                 value={childId}
                                 onChange={(e) => {
                                   const next = e.target.value
@@ -585,20 +587,20 @@ function Flow({ token, session, onEnded }: FlowProps) {
                       선택한 아이의 가족에게만 보내요.
                     </p>
                     <div className="face-buttons">
-                      {faces.map((f) => (
+                      {faces.map((f, i) => (
                         <button
                           type="button"
                           key={f.id}
                           className={`n-btn ${selectedFace === f.id ? 'on' : ''}`}
                           onClick={() => onFaceClick(f.id)}
                         >
-                          {f.id}
+                          {i + 1}
                         </button>
                       ))}
                     </div>
                     {selectedFace !== null && (
                       <label>
-                        {selectedFace}번 얼굴은 누구인가요?
+                        {labelOf(selectedFace)}번 얼굴은 누구인가요?
                         <select value={selectedChild} onChange={(e) => setSelectedChild(e.target.value)}>
                           <option value="">아이 고르기</option>
                           {children.map((c) => (

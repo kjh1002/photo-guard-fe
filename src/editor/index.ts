@@ -222,10 +222,12 @@ export class PhotoGuardEditor extends HTMLElement {
     for (const m of this.#masks) mosaic(ctx, this.#work, m.box, mosaicBlockSize(m.box), false)
   }
 
-  /** 얼굴 배지·보임 테두리·수동 가림 외곽선 DOM을 다시 만든다 (위치는 #render가 잡음) */
+  /** 얼굴 배지·보임 테두리·수동 가림 외곽선 DOM을 다시 만든다 (위치는 #render가 잡음).
+   *  화면에 보이는 번호는 목록 순서(1..n)다 — 얼굴을 지우면 뒤 번호가 당겨진다. id는 아이 배정·보여줌을 잇는 내부 키라 바뀌지 않는다. */
   #rebuildOverlay() {
     this.#ov.replaceChildren(this.#drag)
-    for (const f of this.#faces) {
+    this.#faces.forEach((f, i) => {
+      const n = i + 1
       const on = this.#revealed.has(f.id)
       if (on) {
         const ring = document.createElement('div')
@@ -235,17 +237,17 @@ export class PhotoGuardEditor extends HTMLElement {
       const b = document.createElement('div')
       b.className = on ? 'badge on' : 'badge'; b.dataset.badge = String(f.id)
       const num = document.createElement('button')
-      num.type = 'button'; num.textContent = String(f.id)
-      num.setAttribute('aria-label', `얼굴 ${f.id}번${on ? ' (보여줌)' : ' (가림)'}`)
+      num.type = 'button'; num.textContent = String(n)
+      num.setAttribute('aria-label', `얼굴 ${n}번${on ? ' (보여줌)' : ' (가림)'}`)
       if (on) { const s = document.createElement('span'); s.textContent = '보여줌'; num.append(s) }
       num.addEventListener('click', () => this.dispatchEvent(new CustomEvent('face-click', { detail: { id: f.id } })))
       // ✕: 얼굴 아님 → 번호 지우기 (mask 도구에서는 CSS로 숨김)
       const rm = document.createElement('button')
-      rm.type = 'button'; rm.className = 'rm'; rm.textContent = '✕'; rm.setAttribute('aria-label', `얼굴 ${f.id}번 지우기 (얼굴 아님)`)
+      rm.type = 'button'; rm.className = 'rm'; rm.textContent = '✕'; rm.setAttribute('aria-label', `얼굴 ${n}번 지우기 (얼굴 아님)`)
       rm.addEventListener('click', () => this.removeFace(f.id))
       b.append(num, rm)
       this.#ov.append(b)
-    }
+    })
     for (const m of this.#masks) {
       const d = document.createElement('div')
       d.className = m.source === 'text-auto' ? 'mask auto' : 'mask'; d.dataset.mask = m.id
