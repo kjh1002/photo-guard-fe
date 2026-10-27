@@ -2,12 +2,18 @@
 // 원본 사진·얼굴 좌표·가림 내용은 이 요소의 메모리에만 있고 서버로 보내지 않는다 (기획서 2.5).
 import { detectFaces } from './detect.ts'
 import { MIN_FACE_PX, clipBox, expandBox, mosaicBlockSize, nextFaceId, numberFaces, type Box } from './geometry.ts'
-import { mosaic } from './mosaic.ts'
+import { blur, canBlur, fill, mosaic } from './mosaic.ts'
 import { TEXT_DETECTION, detectTextRegions } from './text.ts'
 
 export type { Box }
 /** source: 'auto' = 자동 탐지, 'manual' = 교사가 직접 표시 (score 1) */
-export interface Face { id: number; box: Box; score: number; source: 'auto' | 'manual' }
+/** exact: 선생님이 손잡이로 크기를 바꾼 뒤에는 box 그대로 가린다 (자동 확장 없음) */
+export interface Face { id: number; box: Box; score: number; source: 'auto' | 'manual'; exact?: boolean; effect?: FaceEffect }
+/** 얼굴을 가리는 방식. level 0~10, 5가 기본. 어떤 값이어도 알아볼 수 없을 만큼은 가린다 (#paintFace의 하한) */
+export interface FaceEffect { kind: 'mosaic' | 'blur' | 'color'; level: number; color?: string }
+export const DEFAULT_EFFECT: FaceEffect = { kind: 'mosaic', level: 5 }
+const FILL_COLOR = '#9da3ba'
+const HEX = /^#[0-9a-f]{6}$/
 export interface Mask { id: string; box: Box; source: 'text-auto' | 'manual' }
 export type Mode = 'individual' | 'group'
 export type Tool = 'select' | 'mask' | 'face'
@@ -26,27 +32,31 @@ canvas { display:block; width:100%; height:100%; }
 :host([zoomed]) canvas { cursor:grab; }
 .ov { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
 .ov > * { position:absolute; left:0; top:0; box-sizing:border-box; }
-.ring { border:2px solid #1f8a55; border-radius:6px; box-shadow:0 0 0 1px rgba(0,0,0,.35); }
-.badge { pointer-events:auto; transform:translate(-40%,-40%); display:inline-flex; align-items:stretch; height:26px;
-  border-radius:999px; border:2px solid #fff; background:#4a453d; color:#fff; font:700 13px/1 inherit;
-  box-shadow:0 1px 4px rgba(0,0,0,.45); white-space:nowrap; overflow:hidden; }
-.badge button { cursor:pointer; display:inline-flex; align-items:center; gap:4px; min-width:26px; padding:0 6px; border:0;
+.fbox { pointer-events:auto; border:1px solid rgba(255,255,255,.35); cursor:pointer; transition:border-color .12s, box-shadow .12s; }
+.fbox:hover, .fbox:focus-within, .fbox.hv { border-color:#5c59f3; }
+.fbox.on { border-color:rgba(255,255,255,.95); border-width:2px; }
+.fbox .peek { position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none; }
+:host([readonly]) .fbox.hl { cursor:pointer; }
+.fbox.hl { border:2px solid #5c59f3; box-shadow:none; cursor:move; }
+.fbox .h { display:none; position:absolute; width:10px; height:10px; box-sizing:border-box; background:#fff; border:1.5px solid #5c59f3; touch-action:none; }
+.fbox.hl .h { display:block; }
+:host([readonly]) .fbox .h { display:none; }
+.h.tl { left:-6px; top:-6px; cursor:nwse-resize; } .h.tc { left:50%; top:-6px; margin-left:-5px; cursor:ns-resize; } .h.tr { right:-6px; top:-6px; cursor:nesw-resize; }
+.h.ml { left:-6px; top:50%; margin-top:-5px; cursor:ew-resize; } .h.mr { right:-6px; top:50%; margin-top:-5px; cursor:ew-resize; }
+.h.bl { left:-6px; bottom:-6px; cursor:nesw-resize; } .h.bc { left:50%; bottom:-6px; margin-left:-5px; cursor:ns-resize; } .h.br { right:-6px; bottom:-6px; cursor:nwse-resize; }
+:host([tool="mask"]) .fbox, :host([tool="face"]) .fbox { pointer-events:none; }
   background:none; color:inherit; font:inherit; }
-.badge button:focus-visible { outline:2px solid #f2c14e; outline-offset:-2px; }
-.badge .rm { border-left:1px solid rgba(255,255,255,.4); padding:0 7px; font-weight:400; font-size:12px; }
-:host([tool="mask"]) .badge .rm { display:none; }
-.badge.on { background:#1f8a55; border-color:#5ccf8e; }
-.badge span { font-weight:500; font-size:11px; }
 .mask { border:2px dashed #f2c14e; }
 .mask.auto { border-color:#6cc5b3; }
 .mask button { pointer-events:auto; cursor:pointer; position:absolute; right:-11px; top:-11px; width:22px; height:22px; padding:0;
   border-radius:50%; border:1px solid #f2c14e; background:#12100e; color:#fff; font:700 12px/1 inherit; }
 .mask button:focus-visible { outline:2px solid #fff; }
 .drag { border:2px dashed #f2c14e; background:rgba(242,193,78,.18); display:none; }
+:host([tool="face"]) .drag { border-radius:50%; }
 `
 
 export class PhotoGuardEditor extends HTMLElement {
-  static readonly observedAttributes = ['tool']
+  static readonly observedAttributes = ['tool', 'readonly']
 
   // 작업 이미지(원본 픽셀, 긴 변 ≤ 4096)와 가림 반영본(화면·내보내기 공통 원본)
   readonly #work = document.createElement('canvas')
@@ -59,6 +69,9 @@ export class PhotoGuardEditor extends HTMLElement {
   #faces: Face[] = []
   #masks: Mask[] = []
   #revealed = new Set<number>()
+  #hl: number | null = null
+  #hv: number | null = null
+  #peek: number | null = null
   #tool: Tool = 'select'
   #zoom = 1
   #pan = { x: 0, y: 0 }
@@ -88,8 +101,8 @@ export class PhotoGuardEditor extends HTMLElement {
 
   connectedCallback() { this.#ro.observe(this); this.#render() }
   disconnectedCallback() { this.#ro.disconnect() }
-  attributeChangedCallback(_name: string, _old: string | null, value: string | null) {
-    this.#tool = value === 'mask' || value === 'face' ? value : 'select'
+  attributeChangedCallback(name: string, _old: string | null, value: string | null) {
+    if (name === 'tool') this.#tool = value === 'mask' || value === 'face' ? value : 'select'
   }
 
   // ---------- 공개 API ----------
@@ -181,6 +194,50 @@ export class PhotoGuardEditor extends HTMLElement {
     this.#commit()
   }
 
+  /** 얼굴 하나의 가리는 방식·강도를 바꾼다 */
+  setFaceEffect(id: number, effect: FaceEffect): void {
+    const level = Math.min(10, Math.max(0, Math.round(effect.level)))
+    const color = effect.color?.toLowerCase()
+    const next: FaceEffect = color && HEX.test(color) ? { kind: effect.kind, level, color } : { kind: effect.kind, level }
+    this.#faces = this.#faces.map((f) => (f.id === id ? { ...f, effect: next } : f))
+    this.#commit()
+  }
+
+  /** 목록에서 고른 얼굴을 사진 위에서 선택 상태(인디고·손잡이)로 보여 준다. null이면 해제 */
+  setHighlight(id: number | null): void {
+    this.#hl = id
+    for (const el of this.#ov.children as Iterable<HTMLElement>) {
+      if (el.dataset.face) el.classList.toggle('hl', +el.dataset.face === id)
+    }
+  }
+
+  /** 목록에서 고른 얼굴의 원본을 사진 위에 잠시 보여 준다(화면 전용, 내보내기 캔버스에는 닿지 않음). null이면 해제 */
+  setPeek(id: number | null): void {
+    if (this.#peek === id) return
+    this.#peek = id
+    this.#rebuildOverlay(); this.#render()
+  }
+
+  /** 목록에서 마우스를 올린 얼굴을 사진 위 호버와 같은 모양으로 보여 준다. null이면 해제 */
+  setHover(id: number | null): void {
+    this.#hv = id
+    for (const el of this.#ov.children as Iterable<HTMLElement>) {
+      if (el.dataset.face) el.classList.toggle('hv', +el.dataset.face === id)
+    }
+  }
+
+  /** 얼굴 영역을 원본 픽셀에서 정사각형으로 잘라 낸 작은 미리보기(data URL). 목록에서 누구인지 알아보는 용도 */
+  faceImage(id: number, size = 80): string | null {
+    const f = this.#faces.find((x) => x.id === id)
+    if (!f || !this.#loaded) return null
+    const b = clipBox(expandBox(f.box, 0.15), this.#work.width, this.#work.height)
+    const side = Math.max(b.w, b.h)
+    const c = document.createElement('canvas')
+    c.width = c.height = size
+    c.getContext('2d')!.drawImage(this.#work, b.x + (b.w - side) / 2, b.y + (b.h - side) / 2, side, side, 0, 0, size, size)
+    return c.toDataURL('image/jpeg', 0.85)
+  }
+
   /** 가림이 픽셀에 반영된 JPEG. 배지 없음, canvas.toBlob 이라 EXIF/GPS 없음 */
   exportJpeg(): Promise<Blob> {
     if (!this.#loaded) return Promise.reject(new Error('사진을 먼저 열어 주세요.'))
@@ -193,8 +250,9 @@ export class PhotoGuardEditor extends HTMLElement {
   reset(): void {
     this.#loaded = false
     this.#work.width = this.#work.height = this.#view.width = this.#view.height = 0
-    this.#faces = []; this.#masks = []; this.#revealed = new Set()
-    this.#zoom = 1; this.#pan = { x: 0, y: 0 }
+    this.#faces = []; this.#masks = []; this.#revealed = new Set(); this.#hl = null; this.#peek = null
+    this.#pan = { x: 0, y: 0 }
+    this.#setZoom(1)
     this.#rebuildOverlay(); this.#render()
   }
 
@@ -211,13 +269,10 @@ export class PhotoGuardEditor extends HTMLElement {
   /** #work(원본 픽셀) → #view(가림 반영). 화면과 내보내기가 같은 캔버스를 쓴다 */
   #applyMasks() {
     if (!this.#loaded) return
-    const W = this.#work.width, H = this.#work.height
     const ctx = this.#view.getContext('2d')!
     ctx.drawImage(this.#work, 0, 0)
     for (const f of this.#faces) {
-      if (this.#revealed.has(f.id)) continue
-      const box = clipBox(expandBox(f.box), W, H)
-      mosaic(ctx, this.#work, box, mosaicBlockSize(box), true)
+      if (!this.#revealed.has(f.id)) this.#paintFace(ctx, f)
     }
     for (const m of this.#masks) mosaic(ctx, this.#work, m.box, mosaicBlockSize(m.box), false)
   }
@@ -226,28 +281,35 @@ export class PhotoGuardEditor extends HTMLElement {
    *  화면에 보이는 번호는 목록 순서(1..n)다 — 얼굴을 지우면 뒤 번호가 당겨진다. id는 아이 배정·보여줌을 잇는 내부 키라 바뀌지 않는다. */
   #rebuildOverlay() {
     this.#ov.replaceChildren(this.#drag)
-    this.#faces.forEach((f, i) => {
-      const n = i + 1
+    for (const f of this.#faces) {
       const on = this.#revealed.has(f.id)
-      if (on) {
-        const ring = document.createElement('div')
-        ring.className = 'ring'; ring.dataset.face = String(f.id)
-        this.#ov.append(ring)
+      const box = document.createElement('div')
+      box.className = `fbox${on ? ' on' : ''}${f.id === this.#hv ? ' hv' : ''}${f.id === this.#hl ? ' hl' : ''}`; box.dataset.face = String(f.id)
+      box.setAttribute('role', 'button'); box.tabIndex = 0
+      box.setAttribute('aria-label', `얼굴${on ? ' (보여줌)' : ' (가림)'}`)
+      const pick = () => this.dispatchEvent(new CustomEvent('face-click', { detail: { id: f.id } }))
+      let dragged = false
+      box.addEventListener('pointerdown', (e) => { dragged = false; if (e.target === box && box.classList.contains('hl')) this.#startMove(e, f.id, box, () => { dragged = true }) })
+      box.addEventListener('click', (e) => { if (e.target === box && !dragged) pick() })
+      box.addEventListener('keydown', (e) => {
+        if (e.target !== box) return
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick() }
+        else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); this.removeFace(f.id) }
+      })
+      if (f.id === this.#peek && this.#loaded) {
+        const b = this.#maskBox(f)
+        const c = document.createElement('canvas'); c.className = 'peek'
+        c.width = Math.max(1, Math.round(b.w)); c.height = Math.max(1, Math.round(b.h))
+        c.getContext('2d')!.drawImage(this.#work, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height)
+        box.append(c)
       }
-      const b = document.createElement('div')
-      b.className = on ? 'badge on' : 'badge'; b.dataset.badge = String(f.id)
-      const num = document.createElement('button')
-      num.type = 'button'; num.textContent = String(n)
-      num.setAttribute('aria-label', `얼굴 ${n}번${on ? ' (보여줌)' : ' (가림)'}`)
-      if (on) { const s = document.createElement('span'); s.textContent = '보여줌'; num.append(s) }
-      num.addEventListener('click', () => this.dispatchEvent(new CustomEvent('face-click', { detail: { id: f.id } })))
-      // ✕: 얼굴 아님 → 번호 지우기 (mask 도구에서는 CSS로 숨김)
-      const rm = document.createElement('button')
-      rm.type = 'button'; rm.className = 'rm'; rm.textContent = '✕'; rm.setAttribute('aria-label', `얼굴 ${n}번 지우기 (얼굴 아님)`)
-      rm.addEventListener('click', () => this.removeFace(f.id))
-      b.append(num, rm)
-      this.#ov.append(b)
-    })
+      for (const pos of ['tl', 'tc', 'tr', 'ml', 'mr', 'bl', 'bc', 'br']) {
+        const h = document.createElement('i'); h.className = `h ${pos}`
+        h.addEventListener('pointerdown', (e) => this.#startResize(e, f.id, pos, h))
+        box.append(h)
+      }
+      this.#ov.append(box)
+    }
     for (const m of this.#masks) {
       const d = document.createElement('div')
       d.className = m.source === 'text-auto' ? 'mask auto' : 'mask'; d.dataset.mask = m.id
@@ -257,6 +319,85 @@ export class PhotoGuardEditor extends HTMLElement {
       d.append(x)
       this.#ov.append(d)
     }
+  }
+
+  /** 얼굴 하나를 효과대로 가린다. 강도를 낮춰도 블록은 변의 1/10·8px, 흐림 반지름은 변의 1/12 아래로 내려가지 않는다 */
+  #paintFace(ctx: CanvasRenderingContext2D, f: Face) {
+    const box = this.#maskBox(f)
+    const ef = f.effect ?? DEFAULT_EFFECT
+    const side = Math.max(box.w, box.h)
+    if (ef.kind === 'color') fill(ctx, box, ef.color ?? FILL_COLOR)
+    else if (ef.kind === 'blur' && canBlur(ctx)) blur(ctx, this.#work, box, Math.max(side / 12, (side * ef.level) / 40))
+    else mosaic(ctx, this.#work, box, Math.max(8, Math.ceil(side / 10), Math.round((mosaicBlockSize(box) * ef.level) / 5)), true)
+  }
+
+  /** 실제로 가려지는 영역: 자동 얼굴은 탐지 상자를 넓힌 것, 직접 표시했거나 크기를 바꾼 얼굴은 상자 그대로 */
+  #maskBox(f: Face): Box {
+    return clipBox(f.source === 'manual' || f.exact ? f.box : expandBox(f.box), this.#work.width, this.#work.height)
+  }
+
+  /** 선택한 얼굴을 끌어 가리는 영역을 옮긴다. 3px 이상 움직였을 때만 이동으로 치고, 놓을 때 모자이크를 다시 그린다 */
+  #startMove(e: PointerEvent, id: number, el: HTMLElement, onDrag: () => void) {
+    const f = this.#faces.find((x) => x.id === id)
+    if (!f || this.#tool !== 'select' || this.hasAttribute('readonly')) return
+    e.preventDefault(); e.stopPropagation()
+    el.setPointerCapture(e.pointerId)
+    const base = this.#maskBox(f)
+    const origin = this.#local(e)
+    const start = this.#toImage(origin)
+    const W = this.#work.width, H = this.#work.height
+    let moved = false
+    const apply = (ev: PointerEvent) => {
+      const q = this.#local(ev)
+      if (!moved && Math.hypot(q.x - origin.x, q.y - origin.y) < 3) return
+      moved = true; onDrag()
+      const p = this.#toImage(q)
+      const x = Math.min(Math.max(0, base.x + p.x - start.x), W - base.w)
+      const y = Math.min(Math.max(0, base.y + p.y - start.y), H - base.h)
+      this.#faces = this.#faces.map((x2) => (x2.id === id ? { ...x2, box: { ...base, x, y }, exact: true } : x2))
+      this.#render()
+    }
+    const stop = () => {
+      el.removeEventListener('pointermove', apply)
+      el.removeEventListener('pointerup', stop)
+      el.removeEventListener('pointercancel', stop)
+      if (moved) this.#commit()
+    }
+    el.addEventListener('pointermove', apply)
+    el.addEventListener('pointerup', stop)
+    el.addEventListener('pointercancel', stop)
+  }
+
+  /** 선택한 얼굴의 손잡이를 끌어 가리는 영역을 키우거나 줄인다. 끄는 동안은 테두리만 따라가고 놓을 때 모자이크를 다시 그린다 */
+  #startResize(e: PointerEvent, id: number, pos: string, el: HTMLElement) {
+    const f = this.#faces.find((x) => x.id === id)
+    if (!f || this.#tool !== 'select' || this.hasAttribute('readonly')) return
+    e.preventDefault(); e.stopPropagation()
+    el.setPointerCapture(e.pointerId)
+    const base = this.#maskBox(f)
+    const start = this.#toImage(this.#local(e))
+    const W = this.#work.width, H = this.#work.height
+    const apply = (ev: PointerEvent) => {
+      const p = this.#toImage(this.#local(ev))
+      const dx = p.x - start.x, dy = p.y - start.y
+      let { x, y, w, h } = base
+      if (pos.includes('l')) { x = Math.min(base.x + dx, base.x + base.w - MIN_FACE_PX); w = base.x + base.w - x }
+      if (pos.includes('r')) w = Math.max(MIN_FACE_PX, base.w + dx)
+      if (pos.includes('t')) { y = Math.min(base.y + dy, base.y + base.h - MIN_FACE_PX); h = base.y + base.h - y }
+      if (pos.includes('b')) h = Math.max(MIN_FACE_PX, base.h + dy)
+      const box = clipBox({ x, y, w, h }, W, H)
+      this.#faces = this.#faces.map((x) => (x.id === id ? { ...x, box, exact: true } : x))
+      this.#render()
+    }
+    const stop = () => {
+      el.removeEventListener('pointermove', apply)
+      el.removeEventListener('pointerup', stop)
+      el.removeEventListener('pointercancel', stop)
+      this.#commit()
+    }
+    el.addEventListener('pointermove', apply)
+    el.addEventListener('pointerup', stop)
+    el.addEventListener('pointercancel', stop)
   }
 
   /** 화면 좌표계: 이미지 px → css px 배율 s, 좌상단 오프셋 (ox, oy) */
@@ -293,12 +434,9 @@ export class PhotoGuardEditor extends HTMLElement {
       el.style.width = `${b.w * g.s}px`; el.style.height = `${b.h * g.s}px`
     }
     for (const el of this.#ov.children as Iterable<HTMLElement>) {
-      const { face, badge, mask } = el.dataset
-      if (face) { const f = this.#faces.find((x) => x.id === +face); if (f) place(el, f.box) }
-      else if (badge) {
-        const f = this.#faces.find((x) => x.id === +badge)
-        if (f) el.style.transform = `translate(${g.ox + f.box.x * g.s}px, ${g.oy + f.box.y * g.s}px) translate(-40%,-40%)`
-      } else if (mask) { const m = this.#masks.find((x) => x.id === mask); if (m) place(el, m.box) }
+      const { face, mask } = el.dataset
+      if (face) { const f = this.#faces.find((x) => x.id === +face); if (f) place(el, this.#maskBox(f)) }
+      else if (mask) { const m = this.#masks.find((x) => x.id === mask); if (m) place(el, m.box) }
     }
   }
 
@@ -312,7 +450,10 @@ export class PhotoGuardEditor extends HTMLElement {
       this.#pan.x = at.x - px * s2 - (g.cw - this.#work.width * s2) / 2
       this.#pan.y = at.y - py * s2 - (g.ch - this.#work.height * s2) / 2
     }
-    this.#zoom = next
+    if (next !== this.#zoom) {
+      this.#zoom = next
+      this.dispatchEvent(new CustomEvent('zoom', { detail: { zoom: next } }))
+    }
   }
 
   #local(e: PointerEvent | WheelEvent) {
@@ -373,17 +514,28 @@ export class PhotoGuardEditor extends HTMLElement {
     this.#drag.style.display = 'none'
     if (!d) return
     const p = this.#local(e)
-    if (this.#tool !== 'select') {
+    if (this.#tool !== 'select' && !d.moved) {
+      // 도구를 켠 채 드래그 없이 누르면 도구를 끄고 그 클릭은 평소처럼 처리한다
+      this.dispatchEvent(new CustomEvent('tool-exit'))
+      this.#clickFace(p)
+    } else if (this.#tool !== 'select') {
       const a = this.#toImage(d), b = this.#toImage(p)
       const box = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }
       if (this.#tool === 'face') this.addFace(box) // 너무 작으면 addFace가 -1로 거른다
       else if (box.w >= MIN_MASK_PX && box.h >= MIN_MASK_PX) this.addMask(box)
     } else if (!d.moved) {
-      // 얼굴 영역을 직접 눌러도 배지를 누른 것과 같이 처리
-      const q = this.#toImage(p)
-      const hit = this.#faces.find((f) => q.x >= f.box.x && q.x <= f.box.x + f.box.w && q.y >= f.box.y && q.y <= f.box.y + f.box.h)
-      if (hit) this.dispatchEvent(new CustomEvent('face-click', { detail: { id: hit.id } }))
+      this.#clickFace(p)
     }
+  }
+
+  /** 사진의 한 점을 눌렀을 때 그 자리에 가려진 얼굴이 있으면 face-click */
+  #clickFace(p: { x: number; y: number }) {
+    const q = this.#toImage(p)
+    const hit = this.#faces.find((f) => {
+      const b = this.#maskBox(f)
+      return q.x >= b.x && q.x <= b.x + b.w && q.y >= b.y && q.y <= b.y + b.h
+    })
+    if (hit) this.dispatchEvent(new CustomEvent('face-click', { detail: { id: hit.id } }))
   }
 
   #onWheel = (e: WheelEvent) => {
