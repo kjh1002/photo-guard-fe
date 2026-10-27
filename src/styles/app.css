@@ -33,7 +33,16 @@ p { margin: 0; }
 /* 안내·끝 화면 */
 .login { min-height: 100svh; display: grid; place-items: center; padding: 20px; background: var(--surface-2); }
 .login-card { width: 100%; max-width: 420px; }
-@media (prefers-reduced-motion: reduce) { .guard .on::before { animation: none; } }
+.splash { position: relative; min-height: 100svh; display: grid; place-items: center; padding: 20px; background: var(--accent); color: #fff; animation: fade .25s ease-out .15s both; }
+.splash-inner { display: grid; justify-items: center; gap: 18px; animation: rise .35s ease-out .15s both; }
+.splash svg { width: 72px; height: 72px; color: #fff; }
+.splash img { height: 22px; width: auto; display: block; filter: brightness(0) invert(1); }
+.splash .eye { transform-box: fill-box; transform-origin: center; animation: blink 3.6s ease-in-out .8s infinite; }
+.splash-team { position: absolute; left: 0; right: 0; bottom: max(28px, env(safe-area-inset-bottom)); text-align: center; font-size: 13.33px; font-weight: 500; letter-spacing: .02em; color: var(--grey-200); }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.08); } }
+@media (prefers-reduced-motion: reduce) { .splash, .splash-inner, .splash .eye, .guard .on::before { animation: none; } }
 label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; color: var(--ink-2); }
 input:not([type=checkbox]):not([type=file]), select { height: 44px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); font-size: 15px; font-weight: 400; color: var(--ink); width: 100%; box-shadow: var(--shadow); transition: border-color .15s; }
 select { appearance: none; padding-right: 40px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%23464754' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; background-size: 16px; }
