@@ -1,8 +1,13 @@
+import { useEffect } from 'react'
 import { SessionPage } from './pages/SessionPage'
+import { dismissSplash } from './splash'
 import './styles/app.css'
 
 // 라우트는 '#/s/<session_token>' 하나뿐. 토큰이 없으면(다른 주소·새로고침) 안내만 보여 준다
 export default function App({ token }: { token: string | null }) {
+  useEffect(() => {
+    if (!token) dismissSplash()
+  }, [token])
   if (!token) {
     return (
       <div className="login">
