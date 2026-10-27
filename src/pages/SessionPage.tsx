@@ -14,6 +14,8 @@ type Phase = { kind: 'loading' } | { kind: 'open'; session: Session } | { kind: 
 
 const MAX_BYTES = 10 * 1024 * 1024
 const ACCEPT = ['image/jpeg', 'image/png']
+const SPLASH_HOLD_MS = 1000
+const SPLASH_FADE_MS = 300
 const EFFECTS: [FaceEffect['kind'], string][] = [['blur', '블러'], ['mosaic', '모자이크'], ['color', '색상']]
 const SWATCHES: [string, 'black' | 'white' | 'grey'][] = [['#000000', 'black'], ['#ffffff', 'white'], ['#9da3ba', 'grey']]
 const STEP_INDEX: Record<Step, number> = { start: 0, loading: 0, review: 1, pick: 2, confirm: 3, done: 3 }
@@ -31,6 +33,18 @@ function goBack(url: string) {
 export function SessionPage({ token }: { token: string }) {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
   const [error, setError] = useState('')
+  const [splash, setSplash] = useState<'hold' | 'ready' | 'out' | 'gone'>('hold')
+
+  useEffect(() => {
+    const t = setTimeout(() => setSplash((s) => (s === 'hold' ? 'ready' : s)), SPLASH_HOLD_MS)
+    return () => clearTimeout(t)
+  }, [])
+  useEffect(() => {
+    if (phase.kind !== 'open' || splash !== 'ready') return
+    setSplash('out')
+    const t = setTimeout(() => setSplash('gone'), SPLASH_FADE_MS)
+    return () => clearTimeout(t)
+  }, [phase.kind, splash])
 
   useEffect(() => {
     api.session(token).then(
@@ -43,19 +57,21 @@ export function SessionPage({ token }: { token: string }) {
   }, [token])
 
   if (phase.kind === 'ended') return <Ended returnUrl={phase.returnUrl} />
-  if (phase.kind === 'loading') {
-    return (
-      <div className="splash">
-        <div className="splash-inner">
-          <BrandIcon />
-          <img src="/wordmark.svg" alt="우리반 사진 지킴이" />
-          {error && <Notice kind="bad">{error}</Notice>}
+  return (
+    <>
+      {phase.kind === 'open' && <Flow token={token} session={phase.session} onEnded={(returnUrl) => setPhase({ kind: 'ended', returnUrl })} />}
+      {splash !== 'gone' && (
+        <div className={`splash${splash === 'out' ? ' out' : ''}`} aria-hidden={splash === 'out'}>
+          <div className="splash-inner">
+            <BrandIcon />
+            <img src="/wordmark.svg" alt="우리반 사진 지킴이" />
+            {error && <Notice kind="bad">{error}</Notice>}
+          </div>
+          <p className="splash-team">퍼플팀</p>
         </div>
-        <p className="splash-team">퍼플팀</p>
-      </div>
-    )
-  }
-  return <Flow token={token} session={phase.session} onEnded={(returnUrl) => setPhase({ kind: 'ended', returnUrl })} />
+      )}
+    </>
+  )
 }
 
 function Ended({ returnUrl }: { returnUrl: string | null }) {
