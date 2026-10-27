@@ -341,12 +341,17 @@ function Flow({ token, session, onEnded }: FlowProps) {
               )}
               {mode && (
                 <label className="drop">
-                  <b>사진 고르기</b>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 16V4" />
+                    <path d="m6 10 6-6 6 6" />
+                    <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                  </svg>
+                  <b>사진을 골라 주세요</b>
                   <span className="hint">사진은 선생님 기기 안에서 먼저 가려지고, 확인을 마친 뒤에만 알림장으로 가요.</span>
-                  <input type="file" accept="image/jpeg,image/png" onChange={pickFile} />
+                  <span className="pick" aria-hidden="true">사진 고르기</span>
+                  <input type="file" accept="image/jpeg,image/png" aria-label="사진 고르기" onChange={pickFile} />
                 </label>
               )}
-              <p className="hint">새로고침하면 처음부터 다시 시작해야 해요.</p>
             </div>
           )}
 
