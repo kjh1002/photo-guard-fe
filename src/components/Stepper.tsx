@@ -1,4 +1,4 @@
-const STEPS = ['사진 고르기', '가리기 확인', '보여줄 아이 고르기', '알림장으로 보내기']
+const STEPS = ['사진 고르기', '가려진 사진 확인하기', '보여줄 아이 고르기', '완료하기']
 
 // 그림 1~4의 4단계 진행 표시. index: 0..3, done: 모두 완료
 export function Stepper({ index, done = false }: { index: number; done?: boolean }) {

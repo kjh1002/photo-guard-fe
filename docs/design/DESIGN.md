@@ -22,6 +22,7 @@
 | 회색 100·200 | `--grey-100`, `--grey-200` | `#e6e8f0`, `#d4d7e2` |
 | 확인·완료 | `--teal`, `--ok` | `#2aa79c` |
 | 주의 | `--orange`, `--warn` | `#ff9359` |
+| 주의 면·진한 주의 | `--orange-soft`, `--orange-deep` | `#fff1e6`, `#c2410c` |
 | 오류 | `--bad` | `#ed4e4e` |
 | 오류 면 | `--bad-soft` | `#fff5f5` |
 | 주의 면 | `--cream` | `#fffcf5` |
