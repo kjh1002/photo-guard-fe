@@ -150,6 +150,49 @@
     },
     {
       "type": "library",
+      "name": "pretendard",
+      "version": "1.3.9",
+      "bom-ref": "photo-guard-fe@0.0.0|pretendard@1.3.9",
+      "author": "Kil Hyung-jin",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1",
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "purl": "pkg:npm/pretendard@1.3.9",
+      "externalReferences": [
+        {
+          "url": "https://registry.npmjs.org/pretendard/-/pretendard-1.3.9.tgz",
+          "type": "distribution"
+        },
+        {
+          "url": "https://github.com/orioncactus/pretendard/issues",
+          "type": "issue-tracker",
+          "comment": "as detected from PackageJson property \"bugs.url\""
+        },
+        {
+          "url": "git+https://github.com/orioncactus/pretendard.git#packages/pretendard",
+          "type": "vcs",
+          "comment": "as detected from PackageJson property \"repository.url\" and \"repository.directory\""
+        },
+        {
+          "url": "https://cactus.tistory.com/306",
+          "type": "website",
+          "comment": "as detected from PackageJson property \"homepage\""
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/pretendard"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "react-dom",
       "version": "19.3.0",
       "bom-ref": "photo-guard-fe@0.0.0|react-dom@19.3.0",
@@ -287,12 +330,16 @@
       "ref": "photo-guard-fe@0.0.0",
       "dependsOn": [
         "photo-guard-fe@0.0.0|@mediapipe/tasks-vision@1.1.0",
+        "photo-guard-fe@0.0.0|pretendard@1.3.9",
         "photo-guard-fe@0.0.0|react-dom@19.3.0",
         "photo-guard-fe@0.0.0|react@19.3.0"
       ]
     },
     {
       "ref": "photo-guard-fe@0.0.0|@mediapipe/tasks-vision@1.1.0"
+    },
+    {
+      "ref": "photo-guard-fe@0.0.0|pretendard@1.3.9"
     },
     {
       "ref": "photo-guard-fe@0.0.0|react-dom@19.3.0",
