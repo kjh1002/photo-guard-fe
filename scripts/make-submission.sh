@@ -27,8 +27,7 @@ s = re.sub(r"\n# 편집기 단독 데모[^\n]*", "", s)
 p.write_text(s)
 PY
 npm ci --silent >/dev/null
-node "$here/strip-comments.mjs" src
-node "$here/strip-comments.mjs" scripts
+node "$here/strip-comments.mjs" .
 python3 "$here/strip-comments.py" .
 git add -A
 git commit -q -m "제출용 브랜치: 화면 코드·빌드 설정·SBOM만, 주석 제거 (CI·시험·프로토타입·개발용 가짜 세션 제외) — main $(git rev-parse --short origin/main) 기준"
