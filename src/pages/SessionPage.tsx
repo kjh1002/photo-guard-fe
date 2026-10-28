@@ -165,12 +165,13 @@ function Flow({ token, session, onEnded }: FlowProps) {
   }
   // 미리보기 주소는 바뀌거나 화면을 떠날 때 해제한다
   useEffect(() => () => URL.revokeObjectURL(previewUrl), [previewUrl])
-  // 전송 성공이면 3초 뒤 알림장으로 돌아간다
+  // 전송 성공이면 3·2·1을 세고 알림장으로 돌아간다
+  const [backIn, setBackIn] = useState(3)
   useEffect(() => {
     if (result?.result !== 'delivered') return
-    const id = setTimeout(() => goBack(result.return_url), 3000)
+    const id = setTimeout(() => (backIn > 1 ? setBackIn(backIn - 1) : goBack(result.return_url)), 1000)
     return () => clearTimeout(id)
-  }, [result])
+  }, [result, backIn])
 
   const pickFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -787,11 +788,9 @@ function Flow({ token, session, onEnded }: FlowProps) {
                 {result.result === 'delivered' && (
                   <>
                     <br />
-                    {exposedNames.length > 0
-                      ? `보여주는 아이: ${exposedNames.join(', ')} · 나머지 얼굴은 가린 채로 보냈어요.`
-                      : '보여주는 아이가 없어요 · 모든 얼굴을 가린 채로 보냈어요.'}
+                    {exposedNames.length > 0 ? `보여주는 아이: ${exposedNames.join(', ')}` : '모든 얼굴을 가린 채로 보냈어요.'}
                     <br />
-                    3초 뒤 알림장으로 돌아가요.
+                    {backIn}초 뒤 알림장으로 돌아가요.
                   </>
                 )}
               </Notice>
