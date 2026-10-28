@@ -1,7 +1,8 @@
 // 순수 기하 함수 — DOM 의존 없음 (Vitest로 검증)
 
 export interface Box { x: number; y: number; w: number; h: number }
-export interface Scored { box: Box; score: number }
+/** tile: 탐지한 영역의 긴 변(px), 전체 이미지는 0. verify: 2차 재검증 점수 — 둘 다 측정 하네스용 */
+export interface Scored { box: Box; score: number; tile?: number; verify?: number }
 
 /** 박스를 이미지 범위(W×H)로 잘라 정수 좌표로 만든다 */
 export function clipBox(b: Box, W: number, H: number): Box {
@@ -41,6 +42,18 @@ export function centersClose(a: Box, b: Box, ratio = 0.5): boolean {
   const dx = a.x + a.w / 2 - (b.x + b.w / 2), dy = a.y + a.h / 2 - (b.y + b.h / 2)
   const side = Math.min(a.w, a.h, b.w, b.h)
   return Math.hypot(dx, dy) < side * ratio
+}
+
+/** 박스와 중심이 같고 한 변이 긴 변의 scale 배인 정사각형 (재검증 크롭 영역). 이미지 밖으로 나가도 자르지 않는다 */
+export function squareAround(b: Box, scale = 2): Box {
+  const side = Math.max(b.w, b.h) * scale
+  return { x: b.x + (b.w - side) / 2, y: b.y + (b.h - side) / 2, w: side, h: side }
+}
+
+/** 박스 중심이 한 변 side 인 정사각형의 가운데 영역(같은 중심, 한 변 side×ratio) 안에 있는가 */
+export function centerInMiddle(b: Box, side: number, ratio = 0.5): boolean {
+  const half = (side * ratio) / 2
+  return Math.abs(b.x + b.w / 2 - side / 2) < half && Math.abs(b.y + b.h / 2 - side / 2) < half
 }
 
 /** 점수 내림차순으로 훑으며 IoU > thr, 한쪽이 다른 쪽에 절반 이상 포함, 또는 중심이 가까운 중복 박스를 버린다 */

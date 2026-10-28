@@ -33,6 +33,8 @@ function goBack(url: string) {
 export function SessionPage({ token }: { token: string }) {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
   const [error, setError] = useState('')
+  const [canRetry, setCanRetry] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (phase.kind !== 'loading' || error) dismissSplash()
   }, [phase.kind, error])
@@ -41,17 +43,31 @@ export function SessionPage({ token }: { token: string }) {
     api.session(token).then(
       (session) => setPhase({ kind: 'open', session }),
       (err: unknown) => {
-        if (err instanceof ApiError && err.ended) setPhase({ kind: 'ended', returnUrl: err.returnUrl })
-        else setError(err instanceof ApiError ? err.message : '연결하지 못했어요. 사진을 올리던 앱에서 다시 시작해 주세요.')
+        if (err instanceof ApiError && err.ended) return setPhase({ kind: 'ended', returnUrl: err.returnUrl })
+        // 망 오류·시간 초과·서버 오류는 메모리의 같은 토큰으로 다시 조회할 수 있다 (서버는 열린 세션의 재조회를 허용). 토큰이 거부된 경우는 제외
+        setCanRetry(!(err instanceof ApiError) || err.status === 0 || err.status >= 500)
+        setError(err instanceof ApiError ? err.message : '연결하지 못했어요. 잠시 후 다시 시도해 주세요.')
       },
     )
-  }, [token])
+  }, [token, attempt])
 
   if (phase.kind === 'ended') return <Ended returnUrl={phase.returnUrl} partnerName={phase.partnerName} />
   if (phase.kind === 'loading') {
-    return error ? (
+    if (error) {
+      return (
+        <div className="narrow center">
+          <Notice kind="bad">{error}</Notice>
+          {canRetry && (
+            <button type="button" className="btn primary" onClick={() => { setError(''); setAttempt((a) => a + 1) }}>
+              다시 시도
+            </button>
+          )}
+        </div>
+      )
+    }
+    return attempt > 0 ? (
       <div className="narrow center">
-        <Notice kind="bad">{error}</Notice>
+        <Notice>다시 연결하는 중…</Notice>
       </div>
     ) : null
   }

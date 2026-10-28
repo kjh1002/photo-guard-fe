@@ -40,8 +40,8 @@ export interface Completed {
   return_url: string
 }
 
-async function request<T>(token: string, method: 'GET' | 'POST', path: string, body?: FormData): Promise<T> {
-  const res = await fetch(path, { method, headers: { 'X-Session-Token': token }, body, credentials: 'omit' })
+async function request<T>(token: string, method: 'GET' | 'POST', path: string, body?: FormData, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(path, { method, headers: { 'X-Session-Token': token }, body, credentials: 'omit', signal })
   if (!res.ok) {
     let code = 'ERROR'
     let message = '요청을 처리할 수 없어요.'
@@ -59,8 +59,15 @@ async function request<T>(token: string, method: 'GET' | 'POST', path: string, b
   return (await res.json()) as T
 }
 
+// 세션 조회만 제한 시간을 둔다: 작은 JSON 한 번이라 느린 폰 망에서도 10초면 넉넉하고, 넘기면 화면이 같은 토큰으로 다시 시도하는 버튼을 보여준다.
+// 올리기·취소에는 두지 않는다 — 서버가 이미 처리한 뒤 브라우저만 끊으면 실패로 보이는 성공이 된다.
+const SESSION_TIMEOUT_MS = 10_000
+
 export const api = {
-  session: (token: string) => request<Session>(token, 'GET', '/api/v1/session'),
+  session: (token: string) =>
+    request<Session>(token, 'GET', '/api/v1/session', undefined, AbortSignal.timeout(SESSION_TIMEOUT_MS)).catch((e: unknown) => {
+      throw e instanceof DOMException && e.name === 'TimeoutError' ? new ApiError(0, 'TIMEOUT', '서버 응답이 없어요. 잠시 후 다시 시도해 주세요.') : e
+    }),
   // 검수 확인 필드는 서버가 다시 검증한다 (노출 규칙 서버 강제)
   complete: (token: string, image: Blob, mode: Mode, exposedChildIds: string[]) => {
     const form = new FormData()

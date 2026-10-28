@@ -25,3 +25,7 @@ dist-ssr
 
 # MediaPipe WASM (postinstall이 node_modules에서 복사)
 public/mediapipe/
+
+# 얼굴 탐지 평가용 실사진(레포 밖 보관)과 그 라벨
+docs/prototype/samples/local/
+docs/prototype/samples/labels.local.json

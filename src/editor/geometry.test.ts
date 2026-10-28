@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centersClose, clipBox, expandBox, iou, mosaicBlockSize, nextFaceId, nms, numberFaces, tileGrid, tileLevels, unflipBox } from './geometry.ts'
+import { centerInMiddle, centersClose, clipBox, expandBox, iou, mosaicBlockSize, nextFaceId, nms, numberFaces, squareAround, tileGrid, tileLevels, unflipBox } from './geometry.ts'
 
 describe('expandBox / clipBox', () => {
   it('25% 확장 후 이미지 범위로 자른다', () => {
@@ -45,6 +45,19 @@ describe('centersClose / nms 중심 근접 병합', () => {
   })
 })
 
+describe('squareAround / centerInMiddle (재검증 크롭)', () => {
+  it('중심을 유지한 채 긴 변의 scale 배 정사각형, 이미지 밖으로 나가도 자르지 않는다', () => {
+    expect(squareAround({ x: 10, y: 20, w: 40, h: 20 })).toEqual({ x: -10, y: -10, w: 80, h: 80 })
+    expect(squareAround({ x: 0, y: 0, w: 10, h: 10 }, 3)).toEqual({ x: -10, y: -10, w: 30, h: 30 })
+  })
+  it('256px 크롭의 가운데 절반(64..192) 안에 중심이 있을 때만 참', () => {
+    expect(centerInMiddle({ x: 96, y: 96, w: 64, h: 64 }, 256)).toBe(true)
+    expect(centerInMiddle({ x: 150, y: 150, w: 80, h: 80 }, 256)).toBe(true) // 중심 190
+    expect(centerInMiddle({ x: 160, y: 96, w: 80, h: 64 }, 256)).toBe(false) // 중심 x 200
+    expect(centerInMiddle({ x: 0, y: 0, w: 40, h: 40 }, 256)).toBe(false)
+  })
+})
+
 describe('tileLevels', () => {
   it('한 변 ≈ tileSide 격자부터 절반씩 성긴 격자까지, 총 타일 수는 상한 이하', () => {
     expect(tileLevels(1536, 1024, 200, 40)).toEqual([5, 3, 2]) // 8→7→6 은 40장 초과
@@ -53,6 +66,9 @@ describe('tileLevels', () => {
     expect(tileLevels(384, 256, 200, 40)).toEqual([2])
     expect(tileLevels(100, 100, 200, 40)).toEqual([2]) // 최소 2×2
     expect(tileLevels(1536, 1024, 200, 60)).toEqual([6, 3, 2])
+    expect(tileLevels(1536, 1024, 200, 90)).toEqual([8, 4, 2]) // 84장, 타일 ≈246px
+    expect(tileLevels(4096, 3072, 200, 90)).toEqual([8, 4, 2]) // 9 는 81+25+9+4=119 초과, 타일 ≈655px
+    expect(tileLevels(768, 512, 200, 90)).toEqual([4, 2])
     for (const [W, side, cap] of [[1536, 200, 40], [4096, 100, 40], [4096, 300, 80]] as const) {
       expect(tileLevels(W, W, side, cap).reduce((s, n) => s + n * n, 0)).toBeLessThanOrEqual(cap)
     }

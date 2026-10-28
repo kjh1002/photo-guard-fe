@@ -1,5 +1,6 @@
 // <photo-guard-editor> — 브라우저 안에서만 동작하는 사진 가림 편집기 (프레임워크 의존 없음)
 // 원본 사진·얼굴 좌표·가림 내용은 이 요소의 메모리에만 있고 서버로 보내지 않는다 (기획서 2.5).
+import { ctx2d } from './canvas.ts'
 import { detectFaces } from './detect.ts'
 import { MIN_FACE_PX, clipBox, expandBox, mosaicBlockSize, nextFaceId, numberFaces, type Box } from './geometry.ts'
 import { blur, canBlur, fill, mosaic } from './mosaic.ts'
@@ -132,7 +133,7 @@ export class PhotoGuardEditor extends HTMLElement {
       this.reset()
       this.#work.width = this.#view.width = bmp.width
       this.#work.height = this.#view.height = bmp.height
-      this.#work.getContext('2d')!.drawImage(bmp, 0, 0)
+      ctx2d(this.#work).drawImage(bmp, 0, 0)
       bmp.close()
       this.#loaded = true
       this.#applyMasks(); this.#render() // 탐지 중에도 사진은 보이게
@@ -234,7 +235,7 @@ export class PhotoGuardEditor extends HTMLElement {
     const side = Math.max(b.w, b.h)
     const c = document.createElement('canvas')
     c.width = c.height = size
-    c.getContext('2d')!.drawImage(this.#work, b.x + (b.w - side) / 2, b.y + (b.h - side) / 2, side, side, 0, 0, size, size)
+    ctx2d(c).drawImage(this.#work, b.x + (b.w - side) / 2, b.y + (b.h - side) / 2, side, side, 0, 0, size, size)
     return c.toDataURL('image/jpeg', 0.85)
   }
 
@@ -269,7 +270,7 @@ export class PhotoGuardEditor extends HTMLElement {
   /** #work(원본 픽셀) → #view(가림 반영). 화면과 내보내기가 같은 캔버스를 쓴다 */
   #applyMasks() {
     if (!this.#loaded) return
-    const ctx = this.#view.getContext('2d')!
+    const ctx = ctx2d(this.#view)
     ctx.drawImage(this.#work, 0, 0)
     for (const f of this.#faces) {
       if (!this.#revealed.has(f.id)) this.#paintFace(ctx, f)
@@ -300,7 +301,7 @@ export class PhotoGuardEditor extends HTMLElement {
         const b = this.#maskBox(f)
         const c = document.createElement('canvas'); c.className = 'peek'
         c.width = Math.max(1, Math.round(b.w)); c.height = Math.max(1, Math.round(b.h))
-        c.getContext('2d')!.drawImage(this.#work, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height)
+        ctx2d(c).drawImage(this.#work, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height)
         box.append(c)
       }
       for (const pos of ['tl', 'tc', 'tr', 'ml', 'mr', 'bl', 'bc', 'br']) {
@@ -420,7 +421,7 @@ export class PhotoGuardEditor extends HTMLElement {
     if (this.#screen.width !== Math.round(cw * dpr) || this.#screen.height !== Math.round(ch * dpr)) {
       this.#screen.width = Math.round(cw * dpr); this.#screen.height = Math.round(ch * dpr)
     }
-    const ctx = this.#screen.getContext('2d')!
+    const ctx = ctx2d(this.#screen)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, cw, ch)
     const g = this.#geom()

@@ -1,3 +1,4 @@
+import { ctx2d } from './canvas.ts'
 import type { Box } from './geometry.ts'
 
 const tiny = document.createElement('canvas')
@@ -12,7 +13,7 @@ export function mosaic(
   if (box.w < 1 || box.h < 1) return
   const cols = Math.max(1, Math.ceil(box.w / block)), rows = Math.max(1, Math.ceil(box.h / block))
   tiny.width = cols; tiny.height = rows
-  const t = tiny.getContext('2d')!
+  const t = ctx2d(tiny)
   t.imageSmoothingEnabled = true; t.imageSmoothingQuality = 'high'
   t.drawImage(src, box.x, box.y, box.w, box.h, 0, 0, cols, rows)
 
