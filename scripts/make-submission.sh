@@ -6,7 +6,7 @@ cd "$(git rev-parse --show-toplevel)"
 git switch -C submission origin/main >/dev/null
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 git rm -rq --ignore-unmatch .github CLAUDE.md docs editor-demo.html scripts/eval-faces.mjs scripts/fetch-models.sh scripts/sbom-normalize.mjs \
-  scripts/make-submission.sh scripts/strip-comments.py scripts/strip-comments.mjs src/editor/README.md src/api/mock.ts
+  scripts/make-submission.sh scripts/strip-comments.py scripts/strip-comments.mjs src/editor/README.md README.md src/api/mock.ts
 git ls-files | grep -E '\.test\.ts$' | xargs -r git rm -q
 python3 - <<'PY'
 import pathlib, re
@@ -17,13 +17,6 @@ assert "mock" not in s
 p.write_text(s)
 p = pathlib.Path("package.json"); s = p.read_text()
 s = s.replace(' && node scripts/sbom-normalize.mjs"', '"').replace('    "test": "vitest run",\n', '')
-p.write_text(s)
-p = pathlib.Path("README.md"); s = p.read_text()
-note = "\n> **제출용 브랜치(`submission`)**: 심사 대상인 화면 코드와 빌드 설정, SBOM만 담았다. CI 워크플로·시험 코드·프로토타입·개발용 가짜 세션(`#/dev`)은 `main` 브랜치에 있다.\n"
-if "제출용 브랜치" not in s:
-    s = s.replace("\n", "\n" + note, 1)
-s = s.split("\n## 배포")[0].rstrip() + "\n"
-s = re.sub(r"\n# 편집기 단독 데모[^\n]*", "", s)
 p.write_text(s)
 PY
 npm ci --silent >/dev/null
