@@ -15,7 +15,7 @@
 | 주소 | 화면 |
 |---|---|
 | `#/s/<session_token>` | 세션 화면 (토큰 `st_…`, 로딩 직후 주소에서 제거) |
-| 그 외 | "알림장 앱에서 '사진 등록'을 눌러 시작해 주세요" |
+| 그 외 | "쓰시던 앱에서 '사진 등록'을 눌러 시작해 주세요" |
 
 브라우저 API(`src/api/client.ts`): `GET /api/v1/session`, `POST /api/v1/session/complete`, `POST /api/v1/session/cancel` — 모두 `X-Session-Token` 헤더, 쿠키 없음.
 

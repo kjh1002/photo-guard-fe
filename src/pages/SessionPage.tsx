@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { api, ApiError, type Completed, type Mode, type Session, type SessionChild } from '../api/client'
+import { api, ApiError, type Completed, type CompleteResult, type Mode, type Session, type SessionChild } from '../api/client'
 import { DEFAULT_EFFECT, type ChangeDetail, type Face, type FaceEffect, type LoadResult, type PhotoGuardEditor, type Tool } from '../editor'
 import { EditorView } from '../components/EditorView'
 import { BrandIcon } from '../components/BrandIcon'
 import { dismissSplash } from '../splash'
+import { ro } from '../josa'
 import { Stepper } from '../components/Stepper'
 import { Notice } from '../components/Notice'
 import { consentLabel } from '../components/consentLabel'
@@ -11,18 +12,18 @@ import { childLabels } from '../components/childLabel'
 
 type Step = 'start' | 'loading' | 'review' | 'pick' | 'confirm' | 'done'
 // 세션 전체 상태: 불러오는 중 → 진행 중 → 끝남(만료·취소·종료 코드). 끝나면 복귀 주소만 알면 된다
-type Phase = { kind: 'loading' } | { kind: 'open'; session: Session } | { kind: 'ended'; returnUrl: string | null }
+type Phase = { kind: 'loading' } | { kind: 'open'; session: Session } | { kind: 'ended'; returnUrl: string | null; partnerName?: string }
 
 const MAX_BYTES = 10 * 1024 * 1024
 const ACCEPT = ['image/jpeg', 'image/png']
 const EFFECTS: [FaceEffect['kind'], string][] = [['blur', '블러'], ['mosaic', '모자이크'], ['color', '색상']]
 const SWATCHES: [string, 'black' | 'white' | 'grey'][] = [['#000000', 'black'], ['#ffffff', 'white'], ['#9da3ba', 'grey']]
 const STEP_INDEX: Record<Step, number> = { start: 0, loading: 0, review: 1, pick: 2, confirm: 3, done: 3 }
-const RESULT_TEXT = {
-  delivered: '알림장으로 보냈어요.',
-  delivery_unknown: '보냈지만 확인을 받지 못했어요. 알림장에서 사진이 있는지 확인해 주세요.',
-  failed: '알림장이 사진을 받지 못했어요. 잠시 후 알림장에서 다시 시도해 주세요.',
-} as const
+const resultText = (partner: string): Record<CompleteResult, string> => ({
+  delivered: `${partner}${ro(partner)} 보냈어요.`,
+  delivery_unknown: `보냈지만 확인을 받지 못했어요. ${partner}에서 사진이 있는지 확인해 주세요.`,
+  failed: `${partner}에 사진이 전달되지 않았어요. 잠시 후 ${partner}에서 다시 시도해 주세요.`,
+})
 
 // 복귀는 최상위 이동(iframe 미지원). 주소는 제휴사 등록 고정값이지만 http(s)만 따른다
 function goBack(url: string) {
@@ -41,12 +42,12 @@ export function SessionPage({ token }: { token: string }) {
       (session) => setPhase({ kind: 'open', session }),
       (err: unknown) => {
         if (err instanceof ApiError && err.ended) setPhase({ kind: 'ended', returnUrl: err.returnUrl })
-        else setError(err instanceof ApiError ? err.message : '알림장과 연결하지 못했어요. 알림장에서 다시 시작해 주세요.')
+        else setError(err instanceof ApiError ? err.message : '연결하지 못했어요. 사진을 올리던 앱에서 다시 시작해 주세요.')
       },
     )
   }, [token])
 
-  if (phase.kind === 'ended') return <Ended returnUrl={phase.returnUrl} />
+  if (phase.kind === 'ended') return <Ended returnUrl={phase.returnUrl} partnerName={phase.partnerName} />
   if (phase.kind === 'loading') {
     return error ? (
       <div className="narrow center">
@@ -54,14 +55,14 @@ export function SessionPage({ token }: { token: string }) {
       </div>
     ) : null
   }
-  return <Flow token={token} session={phase.session} onEnded={(returnUrl) => setPhase({ kind: 'ended', returnUrl })} />
+  return <Flow token={token} session={phase.session} onEnded={(returnUrl) => setPhase({ kind: 'ended', returnUrl, partnerName: phase.session.partner_name })} />
 }
 
-function Ended({ returnUrl }: { returnUrl: string | null }) {
+function Ended({ returnUrl, partnerName }: { returnUrl: string | null; partnerName?: string }) {
   return (
     <div className="login">
       <div className="card login-card">
-        <p>이 창은 끝났어요. 알림장으로 돌아가 주세요.</p>
+        <p>이 창은 끝났어요. {partnerName ? `${partnerName}${ro(partnerName)}` : '원래 앱으로'} 돌아가 주세요.</p>
         {returnUrl && (
           <button type="button" className="btn primary" onClick={() => goBack(returnUrl)}>
             돌아가기
@@ -165,7 +166,7 @@ function Flow({ token, session, onEnded }: FlowProps) {
   }
   // 미리보기 주소는 바뀌거나 화면을 떠날 때 해제한다
   useEffect(() => () => URL.revokeObjectURL(previewUrl), [previewUrl])
-  // 전송 성공이면 3·2·1을 세고 알림장으로 돌아간다
+  // 전송 성공이면 3·2·1을 세고 제휴사 앱으로 돌아간다
   const [backIn, setBackIn] = useState(3)
   useEffect(() => {
     if (result?.result !== 'delivered') return
@@ -310,7 +311,7 @@ function Flow({ token, session, onEnded }: FlowProps) {
   }
 
   const cancel = async () => {
-    if (!window.confirm('그만두면 사진은 알림장에 올라가지 않아요. 그만둘까요?')) return
+    if (!window.confirm(`그만두면 사진은 ${session.partner_name}에 올라가지 않아요. 그만둘까요?`)) return
     setBusy(true)
     try {
       const { return_url } = await api.cancel(token)
@@ -773,7 +774,7 @@ function Flow({ token, session, onEnded }: FlowProps) {
                       onClick={submit}
                       disabled={busy || !fullChecked || (exposedNames.length === 0 && !noneChecked)}
                     >
-                      {busy ? '보내는 중…' : '알림장으로 보내기'}
+                      {busy ? '보내는 중…' : `${session.partner_name}${ro(session.partner_name)} 보내기`}
                     </button>
                   </div>
                 </>
@@ -784,13 +785,13 @@ function Flow({ token, session, onEnded }: FlowProps) {
           {step === 'done' && result && (
             <div className="narrow">
               <Notice kind={result.result === 'delivered' ? 'ok' : 'warn'}>
-                <b>{RESULT_TEXT[result.result]}</b>
+                <b>{resultText(session.partner_name)[result.result]}</b>
                 {result.result === 'delivered' && (
                   <>
                     <br />
                     {exposedNames.length > 0 ? `보여주는 아이: ${exposedNames.join(', ')}` : '모든 얼굴을 가린 채로 보냈어요.'}
                     <br />
-                    {backIn}초 뒤 알림장으로 돌아가요.
+                    {backIn}초 뒤 {session.partner_name}{ro(session.partner_name)} 돌아가요.
                   </>
                 )}
               </Notice>

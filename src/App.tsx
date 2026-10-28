@@ -12,8 +12,8 @@ export default function App({ token }: { token: string | null }) {
     return (
       <div className="login">
         <div className="card login-card">
-          <p>알림장 앱에서 '사진 등록'을 눌러 시작해 주세요.</p>
-          <p className="hint">이 창은 알림장에서 열었을 때만 쓸 수 있어요.</p>
+          <p>쓰시던 앱에서 '사진 등록'을 눌러 시작해 주세요.</p>
+          <p className="hint">이 창은 그 앱에서 열었을 때만 쓸 수 있어요.</p>
         </div>
       </div>
     )
