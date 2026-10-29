@@ -289,8 +289,13 @@ export class PhotoGuardEditor extends HTMLElement {
       box.setAttribute('aria-label', `얼굴${on ? ' (보여줌)' : ' (가림)'}`)
       const pick = () => this.dispatchEvent(new CustomEvent('face-click', { detail: { id: f.id } }))
       let dragged = false
-      box.addEventListener('pointerdown', (e) => { dragged = false; if (e.target === box && box.classList.contains('hl')) this.#startMove(e, f.id, box, () => { dragged = true }) })
-      box.addEventListener('click', (e) => { if (e.target === box && !dragged) pick() })
+      box.addEventListener('pointerdown', (e) => {
+        dragged = false
+        if (e.target === box && box.classList.contains('hl')) this.#startMove(e, f.id, box, () => { dragged = true })
+      })
+      box.addEventListener('click', (e) => {
+        if (e.target === box && !dragged) pick()
+      })
       box.addEventListener('keydown', (e) => {
         if (e.target !== box) return
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick() }
