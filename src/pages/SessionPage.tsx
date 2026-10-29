@@ -15,6 +15,7 @@ type Step = 'start' | 'loading' | 'review' | 'pick' | 'confirm' | 'done'
 type Phase = { kind: 'loading' } | { kind: 'open'; session: Session } | { kind: 'ended'; returnUrl: string | null; partnerName?: string }
 
 const MAX_BYTES = 10 * 1024 * 1024
+const MAX_PIXELS = 25_000_000
 const ACCEPT = ['image/jpeg', 'image/png']
 const EFFECTS: [FaceEffect['kind'], string][] = [['blur', '블러'], ['mosaic', '모자이크'], ['color', '색상']]
 const SWATCHES: [string, 'black' | 'white' | 'grey'][] = [['#000000', 'black'], ['#ffffff', 'white'], ['#9da3ba', 'grey']]
@@ -45,7 +46,7 @@ export function SessionPage({ token }: { token: string }) {
       (err: unknown) => {
         if (err instanceof ApiError && err.ended) return setPhase({ kind: 'ended', returnUrl: err.returnUrl })
         // 망 오류·시간 초과·서버 오류는 메모리의 같은 토큰으로 다시 조회할 수 있다 (서버는 열린 세션의 재조회를 허용). 토큰이 거부된 경우는 제외
-        setCanRetry(!(err instanceof ApiError) || err.status === 0 || err.status >= 500)
+        setCanRetry(!(err instanceof ApiError) || err.status === 0 || err.status >= 500 || err.code === 'SESSION_PROCESSING')
         setError(err instanceof ApiError ? err.message : '연결하지 못했어요. 잠시 후 다시 시도해 주세요.')
       },
     )
@@ -91,6 +92,16 @@ function Ended({ returnUrl, partnerName }: { returnUrl: string | null; partnerNa
 
 // 만료까지 남은 시간(초). 0이 되면 onExpire 한 번
 const secondsLeft = (end: number) => Math.max(0, Math.floor((end - Date.now()) / 1000)) || 0
+function imageDims(file: File): Promise<{ w: number; h: number }> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => { URL.revokeObjectURL(url); resolve({ w: img.naturalWidth, h: img.naturalHeight }) }
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('open')) }
+    img.src = url
+  })
+}
+
 function useCountdown(expiresAt: string, onExpire: () => void) {
   const end = Date.parse(expiresAt)
   const [left, setLeft] = useState(() => secondsLeft(end))
@@ -166,7 +177,15 @@ function Flow({ token, session, onEnded }: FlowProps) {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<Completed | null>(null)
 
-  const left = useCountdown(session.expires_at, () => onEnded(result?.return_url ?? null))
+  const busyRef = useRef(false)
+  const expiredRef = useRef(false)
+  const left = useCountdown(session.expires_at, () => {
+    if (busyRef.current) {
+      expiredRef.current = true
+      return
+    }
+    onEnded(result?.return_url ?? null)
+  })
 
   // 편집기의 보여줄 얼굴 집합은 항상 React 상태를 따른다
   useEffect(() => {
@@ -201,6 +220,11 @@ function Flow({ token, session, onEnded }: FlowProps) {
     }
     if (file.size > MAX_BYTES) {
       setError('사진이 너무 커요. 조금 작은 사진으로 골라 주세요.')
+      return
+    }
+    const dims = await imageDims(file).catch(() => null)
+    if (!dims || dims.w * dims.h > MAX_PIXELS) {
+      setError('사진 해상도가 너무 커요. 2500만 화소 이하 사진으로 골라 주세요.')
       return
     }
     setStep('loading')
@@ -306,10 +330,13 @@ function Flow({ token, session, onEnded }: FlowProps) {
   const submit = async () => {
     if (!editorRef.current || !mode) return
     setBusy(true)
+    busyRef.current = true
+    let sent = false
     setError('')
     try {
       const blob = await editorRef.current.exportJpeg()
       const res = await api.complete(token, blob, mode, exposedIds)
+      sent = true
       setResult(res)
       setStep('done')
     } catch (err) {
@@ -323,6 +350,8 @@ function Flow({ token, session, onEnded }: FlowProps) {
       }
     } finally {
       setBusy(false)
+      busyRef.current = false
+      if (expiredRef.current && !sent) onEnded(null)
     }
   }
 

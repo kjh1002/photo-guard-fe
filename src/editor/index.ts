@@ -275,7 +275,7 @@ export class PhotoGuardEditor extends HTMLElement {
     for (const f of this.#faces) {
       if (!this.#revealed.has(f.id)) this.#paintFace(ctx, f)
     }
-    for (const m of this.#masks) mosaic(ctx, this.#work, m.box, mosaicBlockSize(m.box), false)
+    for (const m of this.#masks) mosaic(ctx, this.#view, m.box, mosaicBlockSize(m.box), false)
   }
 
   /** 얼굴 배지·보임 테두리·수동 가림 외곽선 DOM을 다시 만든다 (위치는 #render가 잡음).
@@ -328,8 +328,8 @@ export class PhotoGuardEditor extends HTMLElement {
     const ef = f.effect ?? DEFAULT_EFFECT
     const side = Math.max(box.w, box.h)
     if (ef.kind === 'color') fill(ctx, box, ef.color ?? FILL_COLOR)
-    else if (ef.kind === 'blur' && canBlur(ctx)) blur(ctx, this.#work, box, Math.max(side / 12, (side * ef.level) / 40))
-    else mosaic(ctx, this.#work, box, Math.max(8, Math.ceil(side / 10), Math.round((mosaicBlockSize(box) * ef.level) / 5)), true)
+    else if (ef.kind === 'blur' && canBlur(ctx)) blur(ctx, this.#view, box, Math.max(side / 12, (side * ef.level) / 40))
+    else mosaic(ctx, this.#view, box, Math.max(8, Math.ceil(side / 10), Math.round((mosaicBlockSize(box) * ef.level) / 5)), true)
   }
 
   /** 실제로 가려지는 영역: 자동 얼굴은 탐지 상자를 넓힌 것, 직접 표시했거나 크기를 바꾼 얼굴은 상자 그대로 */

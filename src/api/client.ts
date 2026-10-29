@@ -13,7 +13,7 @@ export class ApiError extends Error {
     this.returnUrl = returnUrl
   }
   get ended() {
-    return this.status === 409 || this.status === 410
+    return this.status === 410 || (this.status === 409 && this.code !== 'SESSION_PROCESSING')
   }
 }
 
