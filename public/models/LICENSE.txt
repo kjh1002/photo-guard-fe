@@ -10,4 +10,9 @@ blaze_face_short_range.tflite — 2차 재검증
   문서: https://ai.google.dev/edge/mediapipe/solutions/vision/face_detector
   라이선스: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
 
+SHA-256
+  blaze_face_full_range_sparse.tflite  2c3728e6da56f21e21a320433396fb06d40d9088f2247c05e5635a688d45dfe1
+  blaze_face_short_range.tflite        b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f
 다시 받기·SHA-256 검증: scripts/fetch-models.sh
+
+MediaPipe Tasks Vision(WASM 런타임, public/mediapipe/ 로 복사됨)도 Apache License 2.0 — Google. 라이브러리는 사용 통계를 보내는 코드를 포함하며, 배포 화면의 CSP connect-src 'self'로 차단한다.

@@ -28,7 +28,14 @@ const resultText = (partner: string): Record<CompleteResult, string> => ({
 
 // 복귀는 최상위 이동(iframe 미지원). 주소는 제휴사 등록 고정값이지만 http(s)만 따른다
 function goBack(url: string) {
-  if (/^https?:\/\//.test(url)) window.location.assign(url)
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    return
+  }
+  const loopback = u.hostname === 'localhost' || u.hostname === '127.0.0.1'
+  if (u.protocol === 'https:' || (u.protocol === 'http:' && loopback)) window.location.assign(u.href)
 }
 
 export function SessionPage({ token }: { token: string }) {
@@ -172,6 +179,7 @@ function Flow({ token, session, onEnded }: FlowProps) {
   const [selectedChild, setSelectedChild] = useState('')
 
   const [previewUrl, setPreviewUrl] = useState('')
+  const [previewBlob, setPreviewBlob] = useState<Blob | null>(null)
   const [fullChecked, setFullChecked] = useState(false)
   const [noneChecked, setNoneChecked] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -302,6 +310,7 @@ function Flow({ token, session, onEnded }: FlowProps) {
     setBusy(true)
     try {
       const blob = await editorRef.current.exportJpeg()
+      setPreviewBlob(blob)
       setPreviewUrl(URL.createObjectURL(blob))
       setFullChecked(false)
       setNoneChecked(false)
@@ -330,14 +339,13 @@ function Flow({ token, session, onEnded }: FlowProps) {
   }
 
   const submit = async () => {
-    if (!editorRef.current || !mode) return
+    if (!previewBlob || !mode) return
     setBusy(true)
     busyRef.current = true
     let sent = false
     setError('')
     try {
-      const blob = await editorRef.current.exportJpeg()
-      const res = await api.complete(token, blob, mode, exposedIds)
+      const res = await api.complete(token, previewBlob, mode, exposedIds)
       sent = true
       setResult(res)
       setStep('done')

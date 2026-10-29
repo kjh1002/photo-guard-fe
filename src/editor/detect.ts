@@ -17,9 +17,6 @@ const TILE_SIDE = 200
 const MAX_TILES = 40
 /** 이웃 타일과 겹치는 비율. 경계에 걸친 얼굴이 적어도 한 타일엔 온전히 들어가게 */
 const TILE_OVERLAP = 0.25
-/** 좌우반전 패스: 전체 이미지 + 가장 성긴 타일 단계에 한 번 더 탐지. 한쪽으로 돌린 얼굴 보완용이지만 어느 측정에서도 득실이 없었고
- *  4096px 에서 +1.0초(1536px +0.1초)라 끈다 */
-const FLIP_PASS = false
 /** NMS IoU 문턱 (포함 50%·중심 근접 조건은 geometry.nms 안에 고정) */
 const NMS_IOU = 0.4
 
@@ -104,7 +101,7 @@ async function verifyScore(img: HTMLCanvasElement, box: Box, crop: HTMLCanvasEle
 }
 
 /**
- * 1차: 전체 이미지 + 타일 피라미드(tileLevels: 한 변 ≈TILE_SIDE 격자와 그 절반·1/4… 격자) (+ FLIP_PASS 면 좌우반전 전체·가장 성긴 단계)에서
+ * 1차: 전체 이미지 + 타일 피라미드(tileLevels: 한 변 ≈TILE_SIDE 격자와 그 절반·1/4… 격자)에서
  * 탐지하고 NMS로 합친다. BlazeFace 는 입력 해상도가 낮아 단체사진 뒷줄의 작은 얼굴은 타일로 키워야 잡힌다.
  * 2차: 남은 후보를 모두 verifyScore 로 재검증해 VERIFY_MIN 미만이면 버린다.
  */
@@ -114,11 +111,6 @@ export async function detectFaces(img: HTMLCanvasElement): Promise<Scored[]> {
   const full: Box = { x: 0, y: 0, w: W, h: H }
   const regions: { r: Box; flip: boolean }[] = [{ r: full, flip: false }]
   for (const n of levels) regions.push(...tileGrid(W, H, n, TILE_OVERLAP).map((r) => ({ r, flip: false })))
-  if (FLIP_PASS) {
-    regions.push({ r: full, flip: true })
-    const coarsest = levels.at(-1)
-    if (coarsest) regions.push(...tileGrid(W, H, coarsest, TILE_OVERLAP).map((r) => ({ r, flip: true })))
-  }
 
   const tile = document.createElement('canvas')
   const out: Scored[] = []

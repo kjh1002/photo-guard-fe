@@ -46,7 +46,6 @@ canvas { display:block; width:100%; height:100%; }
 .h.ml { left:-6px; top:50%; margin-top:-5px; cursor:ew-resize; } .h.mr { right:-6px; top:50%; margin-top:-5px; cursor:ew-resize; }
 .h.bl { left:-6px; bottom:-6px; cursor:nesw-resize; } .h.bc { left:50%; bottom:-6px; margin-left:-5px; cursor:ns-resize; } .h.br { right:-6px; bottom:-6px; cursor:nwse-resize; }
 :host([tool="mask"]) .fbox, :host([tool="face"]) .fbox { pointer-events:none; }
-  background:none; color:inherit; font:inherit; }
 .mask { border:2px dashed #f2c14e; }
 .mask.auto { border-color:#6cc5b3; }
 .mask button { pointer-events:auto; cursor:pointer; position:absolute; right:-11px; top:-11px; width:22px; height:22px; padding:0;

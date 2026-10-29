@@ -46,14 +46,10 @@ async function request<T>(token: string, method: 'GET' | 'POST', path: string, b
     let code = 'ERROR'
     let message = '요청을 처리할 수 없어요.'
     let returnUrl: string | null = null
-    try {
-      const err = (await res.json()) as { code?: unknown; message?: unknown; return_url?: unknown }
-      if (typeof err.code === 'string') code = err.code
-      if (typeof err.message === 'string') message = err.message
-      if (typeof err.return_url === 'string') returnUrl = err.return_url
-    } catch {
-      /* 본문이 JSON이 아니면 기본 문구 */
-    }
+    const err = (await res.json().catch(() => ({}))) as { code?: unknown; message?: unknown; return_url?: unknown }
+    if (typeof err.code === 'string') code = err.code
+    if (typeof err.message === 'string') message = err.message
+    if (typeof err.return_url === 'string') returnUrl = err.return_url
     throw new ApiError(res.status, code, message, returnUrl)
   }
   return (await res.json()) as T

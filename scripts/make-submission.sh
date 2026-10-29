@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 git switch -C submission origin/main >/dev/null
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-git rm -rq --ignore-unmatch .github CLAUDE.md docs editor-demo.html scripts/eval-faces.mjs scripts/fetch-models.sh scripts/sbom-normalize.mjs \
+git rm -rq --ignore-unmatch .github CLAUDE.md docs editor-demo.html scripts/eval-faces.mjs \
   scripts/make-submission.sh scripts/strip-comments.py scripts/strip-comments.mjs src/editor/README.md README.md src/api/mock.ts
 git ls-files | grep -E '\.test\.ts$' | xargs -r git rm -q
 python3 - <<'PY'
@@ -16,7 +16,7 @@ s = s.replace("let token = parseSessionToken(window.location.hash)", "const toke
 assert "mock" not in s
 p.write_text(s)
 p = pathlib.Path("package.json"); s = p.read_text()
-s = s.replace(' && node scripts/sbom-normalize.mjs"', '"').replace('    "test": "vitest run",\n', '')
+s = s.replace('    "test": "vitest run",\n', '')
 p.write_text(s)
 PY
 npm ci --silent >/dev/null
