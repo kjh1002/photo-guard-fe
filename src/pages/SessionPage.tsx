@@ -179,12 +179,14 @@ function Flow({ token, session, onEnded }: FlowProps) {
 
   const busyRef = useRef(false)
   const expiredRef = useRef(false)
+  const endedRef = useRef(false)
+  const endOnce = (url: string | null) => { if (!endedRef.current) { endedRef.current = true; onEnded(url) } }
   const left = useCountdown(session.expires_at, () => {
     if (busyRef.current) {
       expiredRef.current = true
       return
     }
-    onEnded(result?.return_url ?? null)
+    endOnce(result?.return_url ?? null)
   })
 
   // 편집기의 보여줄 얼굴 집합은 항상 React 상태를 따른다
@@ -323,7 +325,7 @@ function Flow({ token, session, onEnded }: FlowProps) {
 
   // 세션이 끝난 응답(409/410)은 어느 호출이든 끝 화면으로
   const fail = (err: unknown, fallback: string) => {
-    if (err instanceof ApiError && err.ended) onEnded(err.returnUrl)
+    if (err instanceof ApiError && err.ended) endOnce(err.returnUrl)
     else setError(err instanceof ApiError ? err.message : fallback)
   }
 
@@ -351,7 +353,7 @@ function Flow({ token, session, onEnded }: FlowProps) {
     } finally {
       setBusy(false)
       busyRef.current = false
-      if (expiredRef.current && !sent) onEnded(null)
+      if (expiredRef.current && !sent) endOnce(null)
     }
   }
 
