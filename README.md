@@ -4,7 +4,9 @@
 
 구성: [Backend](https://github.com/kjh1002/photo-guard-be) · [Frontend](https://github.com/kjh1002/photo-guard-fe) · [제휴사 데모](https://github.com/kjh1002/photo-guard-demo-host)
 
-맡은 일(42개 중 30개 커밋): 사진 편집기 웹 컴포넌트와 얼굴 탐지 초기 구현, 게이트웨이 세션 흐름, 빌드·배포·SBOM. 화면 디자인 개편과 얼굴 탐지 2단계 재검증은 naooung이 했습니다.
+## 맡은 일
+
+42개 커밋 중 30개를 작성했습니다. 사진을 브라우저 안에서만 다루는 편집기(얼굴 자동 탐지, 놓친 얼굴 직접 표시, 가림)의 첫 구현과, 세션 토큰을 주소에서 바로 지우고 메모리에만 두는 세션 흐름을 만들었습니다. 화면 디자인 개편과 얼굴 탐지 2단계 재검증은 naooung이 했습니다.
 
 ---
 
