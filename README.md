@@ -1,8 +1,16 @@
 # 우리반 사진지킴이 — Frontend
 
+> **공개용 사본입니다.** 원본은 대회 팀의 비공개 레포입니다. 서버 주소·클라우드 식별자는 예시 값으로 바꿨고, 커밋 내역은 메시지 표기를 통일했습니다(커밋 단위·날짜·작성자는 원본 그대로). 화면 예시 사진은 AI로 만든 가상 인물입니다.
+
+구성: [Backend](https://github.com/kjh1002/photo-guard-be) · [Frontend](https://github.com/kjh1002/photo-guard-fe) · [제휴사 데모](https://github.com/kjh1002/photo-guard-demo-host)
+
+맡은 일(42개 중 30개 커밋): 사진 편집기 웹 컴포넌트와 얼굴 탐지 초기 구현, 게이트웨이 세션 흐름, 빌드·배포·SBOM. 화면 디자인 개편과 얼굴 탐지 2단계 재검증은 naooung이 했습니다.
+
+---
+
 알림장 앱(제휴사)에서 "사진 등록"을 누르면 열리는 **가림 처리 게이트웨이의 브라우저 화면**(PG 결제창 방식). 2026 제13회 SW 개발보안 경진대회 트랙 A 출품작 (퍼플팀).
 
-- Backend · 기획 문서 · 외부 API 설계: [photo-guard-be](https://github.com/2026-KISA-PURPLETEAM/photo-guard-be) (`docs/개발/04_외부API_설계.md`)
+- Backend · 기획 문서 · 외부 API 설계: [photo-guard-be](https://github.com/kjh1002/photo-guard-be) (`docs/개발/04_외부API_설계.md`)
 - 기존 화면 프로토타입: [docs/prototype/photo-guard.html](docs/prototype/photo-guard.html) (브라우저로 열기)
 
 ## 흐름
